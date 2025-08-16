@@ -66,47 +66,92 @@ class KiteRunnerApp {
 
     async connectWallet() {
         try {
-            if (typeof window.ethereum !== 'undefined') {
-                // Request account access
-                const accounts = await window.ethereum.request({ 
-                    method: 'eth_requestAccounts' 
-                });
-                
-                if (accounts.length === 0) {
-                    throw new Error('No accounts found');
-                }
-                
-                this.provider = new ethers.providers.Web3Provider(window.ethereum);
-                this.signer = this.provider.getSigner();
-                this.userAddress = await this.signer.getAddress();
-                
-                // Add network change listener
-                window.ethereum.on('accountsChanged', (accounts) => {
-                    if (accounts.length === 0) {
-                        this.disconnectWallet();
-                    } else {
-                        this.userAddress = accounts[0];
-                        this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
-                        this.loadBalances();
-                    }
-                });
-                
-                this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
-                await this.loadBalances();
-                this.showSection('dashboard');
-                
-            } else {
-                this.updateWalletStatus('Please install MetaMask browser extension');
-                alert('MetaMask is required to use this application. Please install it from metamask.io');
+            // Check if MetaMask is installed
+            if (!window.ethereum) {
+                this.updateWalletStatus('MetaMask not detected');
+                alert('MetaMask is required. Please install it from metamask.io and refresh the page.');
+                return;
             }
+
+            // Check if it's MetaMask specifically
+            if (!window.ethereum.isMetaMask) {
+                console.warn('Non-MetaMask wallet detected');
+            }
+
+            this.updateWalletStatus('Connecting wallet...');
+
+            // Request account access
+            const accounts = await window.ethereum.request({ 
+                method: 'eth_requestAccounts' 
+            });
+            
+            if (!accounts || accounts.length === 0) {
+                throw new Error('No accounts returned from wallet');
+            }
+            
+            // Initialize ethers provider
+            this.provider = new ethers.providers.Web3Provider(window.ethereum);
+            
+            // Get network information
+            const network = await this.provider.getNetwork();
+            console.log('Connected to network:', network);
+            
+            this.signer = this.provider.getSigner();
+            this.userAddress = accounts[0];
+            
+            // Verify the signer address matches
+            const signerAddress = await this.signer.getAddress();
+            if (signerAddress.toLowerCase() !== this.userAddress.toLowerCase()) {
+                throw new Error('Address mismatch between provider and signer');
+            }
+            
+            // Set up event listeners (remove existing listeners first)
+            this.setupWalletEventListeners();
+            
+            this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
+            
+            // Load balances and show dashboard
+            await this.loadBalances();
+            this.showSection('dashboard');
+            
         } catch (error) {
-            console.error('Error connecting wallet:', error);
+            console.error('Wallet connection error:', error);
+            
             if (error.code === 4001) {
-                this.updateWalletStatus('Wallet connection rejected by user');
+                this.updateWalletStatus('Connection rejected by user');
+            } else if (error.code === -32002) {
+                this.updateWalletStatus('Connection request pending in MetaMask');
+            } else if (error.message.includes('User rejected')) {
+                this.updateWalletStatus('Connection rejected by user');
             } else {
-                this.updateWalletStatus('Failed to connect wallet: ' + error.message);
+                this.updateWalletStatus(`Connection failed: ${error.message}`);
             }
         }
+    }
+
+    setupWalletEventListeners() {
+        if (!window.ethereum) return;
+
+        // Remove existing listeners
+        window.ethereum.removeAllListeners('accountsChanged');
+        window.ethereum.removeAllListeners('chainChanged');
+
+        // Add new listeners
+        window.ethereum.on('accountsChanged', (accounts) => {
+            console.log('Accounts changed:', accounts);
+            if (!accounts || accounts.length === 0) {
+                this.disconnectWallet();
+            } else {
+                this.userAddress = accounts[0];
+                this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
+                this.loadBalances();
+            }
+        });
+
+        window.ethereum.on('chainChanged', (chainId) => {
+            console.log('Network changed:', chainId);
+            window.location.reload(); // Reload on network change
+        });
     }
 
     disconnectWallet() {
@@ -118,15 +163,26 @@ class KiteRunnerApp {
     }
 
     async checkWalletConnection() {
-        if (typeof window.ethereum !== 'undefined') {
-            const accounts = await window.ethereum.request({ method: 'eth_accounts' });
-            if (accounts.length > 0) {
-                this.provider = new ethers.providers.Web3Provider(window.ethereum);
-                this.signer = this.provider.getSigner();
-                this.userAddress = accounts[0];
-                this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
-                await this.loadBalances();
+        try {
+            if (typeof window.ethereum !== 'undefined') {
+                const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+                if (accounts && accounts.length > 0) {
+                    this.provider = new ethers.providers.Web3Provider(window.ethereum);
+                    this.signer = this.provider.getSigner();
+                    this.userAddress = accounts[0];
+                    
+                    this.setupWalletEventListeners();
+                    this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
+                    await this.loadBalances();
+                } else {
+                    this.updateWalletStatus('Wallet not connected');
+                }
+            } else {
+                this.updateWalletStatus('MetaMask not installed');
             }
+        } catch (error) {
+            console.error('Error checking wallet connection:', error);
+            this.updateWalletStatus('Error checking wallet connection');
         }
     }
 
@@ -421,5 +477,8 @@ function showBillPayForm() {
 // Initialize the app when the page loads
 let app;
 document.addEventListener('DOMContentLoaded', () => {
-    app = new KiteRunnerApp();
+    // Wait a bit for MetaMask to inject
+    setTimeout(() => {
+        app = new KiteRunnerApp();
+    }, 100);
 });

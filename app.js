@@ -158,11 +158,40 @@ class KiteRunnerApp {
     }
 
     disconnectWallet() {
+        // Clean up wallet event listeners
+        if (window.ethereum) {
+            window.ethereum.removeAllListeners('accountsChanged');
+            window.ethereum.removeAllListeners('chainChanged');
+        }
+        
+        // Reset wallet state
         this.provider = null;
         this.signer = null;
         this.userAddress = null;
+        
+        // Update UI
         this.updateWalletStatus('Wallet disconnected');
+        
+        // Clear any cached data
+        this.clearDashboardData();
+        
+        // Return to home page
         this.showSection('home');
+        
+        console.log('Wallet disconnected successfully');
+    }
+
+    clearDashboardData() {
+        // Reset balance displays
+        document.getElementById('total-balance').textContent = '$0.00';
+        document.getElementById('usdc-balance').textContent = '$0.00';
+        document.getElementById('pyusd-balance').textContent = '$0.00';
+        
+        // Clear transaction list
+        const transactionList = document.getElementById('transaction-list');
+        if (transactionList) {
+            transactionList.innerHTML = '<p>Connect wallet to view transactions</p>';
+        }
     }
 
     async checkWalletConnection() {
@@ -575,6 +604,10 @@ function showBillPayForm() {
 
 function showBillScannerForm() {
     app.showBillScannerForm();
+}
+
+function disconnectWallet() {
+    app.disconnectWallet();
 }
 
 // Bill scanner global functions

@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kite Runner - Financial Solutions for Migrant Workers</title>
     <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.ethers.io/lib/ethers-5.7.2.umd.min.js"></script>
 </head>
 <body>
     <header>
@@ -16,8 +17,9 @@
             </div>
             <ul>
                 <li><a href="#home">Home</a></li>
+                <li><a href="#dashboard">Dashboard</a></li>
+                <li><a href="#transfer">Transfer</a></li>
                 <li><a href="#about">About</a></li>
-                <li><a href="#features">Features</a></li>
                 <li><a href="#contact">Contact</a></li>
             </ul>
         </nav>
@@ -28,7 +30,69 @@
             <div class="hero-content">
                 <h2>Empowering Migrant Workers Through Blockchain</h2>
                 <p>Kite Runner provides secure, accessible financial services for unbanked migrant workers using stablecoin technology.</p>
-                <button class="cta-button">Learn More</button>
+                <button class="cta-button" onclick="connectWallet()">Connect Wallet</button>
+                <div id="wallet-status" class="wallet-status"></div>
+            </div>
+        </section>
+
+        <section id="dashboard" class="dashboard hidden">
+            <div class="container">
+                <h2>Your Dashboard</h2>
+                <div class="dashboard-grid">
+                    <div class="balance-card">
+                        <h3>Total Balance</h3>
+                        <div id="total-balance" class="balance-amount">$0.00</div>
+                        <div class="balance-breakdown">
+                            <div>USDC: <span id="usdc-balance">$0.00</span></div>
+                            <div>PYUSD: <span id="pyusd-balance">$0.00</span></div>
+                        </div>
+                    </div>
+                    <div class="quick-actions">
+                        <h3>Quick Actions</h3>
+                        <button onclick="showTransferForm()">Send Money</button>
+                        <button onclick="showTopUpForm()">Add Funds</button>
+                        <button onclick="showBillPayForm()">Pay Bills</button>
+                    </div>
+                    <div class="recent-transactions">
+                        <h3>Recent Transactions</h3>
+                        <div id="transaction-list">
+                            <p>Loading transactions...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="transfer" class="transfer hidden">
+            <div class="container">
+                <h2>Send Money</h2>
+                <form id="transfer-form" class="transfer-form">
+                    <div class="form-group">
+                        <label for="recipient">Recipient Address or Phone</label>
+                        <input type="text" id="recipient" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="amount">Amount</label>
+                        <input type="number" id="amount" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="currency">Currency</label>
+                        <select id="currency" required>
+                            <option value="USDC">USDC</option>
+                            <option value="PYUSD">PYUSD</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="purpose">Purpose</label>
+                        <select id="purpose">
+                            <option value="family">Family Support</option>
+                            <option value="bills">Utility Bills</option>
+                            <option value="savings">Savings</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <button type="submit">Send Money</button>
+                </form>
             </div>
         </section>
 
@@ -57,20 +121,6 @@
             </div>
         </section>
 
-        <section id="features" class="features">
-            <div class="container">
-                <h2>Key Features</h2>
-                <ul>
-                    <li>ERC-20 compliant smart contracts</li>
-                    <li>Integration with USDC and PYUSD stablecoins</li>
-                    <li>Mobile-first design for accessibility</li>
-                    <li>Low-cost cross-border transactions</li>
-                    <li>Secure blockchain technology</li>
-                    <li>Multi-language support</li>
-                </ul>
-            </div>
-        </section>
-
         <section id="contact" class="contact">
             <div class="container">
                 <h2>Get In Touch</h2>
@@ -86,5 +136,7 @@
             <p>&copy; 2024 Kite Runner International. Empowering migrant workers worldwide.</p>
         </div>
     </footer>
+
+    <script src="app.js"></script>
 </body>
 </html>

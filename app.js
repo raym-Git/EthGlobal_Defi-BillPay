@@ -1,0 +1,313 @@
+
+// KiteRunner Application - Blockchain & Fern Integration
+class KiteRunnerApp {
+    constructor() {
+        this.provider = null;
+        this.signer = null;
+        this.userAddress = null;
+        this.fernAPIKey = null; // Set this with your Fern API key
+        this.fernBaseURL = 'https://api.fern.com'; // Replace with actual Fern API URL
+        
+        // Contract addresses (replace with actual deployed contract addresses)
+        this.contracts = {
+            USDC: '0xA0b86a33E6417c2aE2FcF58A6F6aaF5b4e5b8a5f', // Example USDC address
+            PYUSD: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', // Example PYUSD address
+            KiteRunner: '0x1234567890123456789012345678901234567890' // Your custom contract
+        };
+        
+        this.init();
+    }
+
+    async init() {
+        // Initialize the app
+        this.setupEventListeners();
+        await this.checkWalletConnection();
+        this.loadFernAPIKey();
+    }
+
+    setupEventListeners() {
+        // Navigation
+        document.querySelectorAll('nav a').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const target = e.target.getAttribute('href').substring(1);
+                this.showSection(target);
+            });
+        });
+
+        // Transfer form
+        const transferForm = document.getElementById('transfer-form');
+        if (transferForm) {
+            transferForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.handleTransfer();
+            });
+        }
+    }
+
+    showSection(sectionId) {
+        // Hide all sections
+        document.querySelectorAll('main section').forEach(section => {
+            section.classList.add('hidden');
+        });
+        
+        // Show target section
+        const targetSection = document.getElementById(sectionId);
+        if (targetSection) {
+            targetSection.classList.remove('hidden');
+        }
+    }
+
+    async connectWallet() {
+        try {
+            if (typeof window.ethereum !== 'undefined') {
+                await window.ethereum.request({ method: 'eth_requestAccounts' });
+                this.provider = new ethers.providers.Web3Provider(window.ethereum);
+                this.signer = this.provider.getSigner();
+                this.userAddress = await this.signer.getAddress();
+                
+                this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
+                await this.loadBalances();
+                this.showSection('dashboard');
+                
+            } else {
+                this.updateWalletStatus('Please install MetaMask');
+            }
+        } catch (error) {
+            console.error('Error connecting wallet:', error);
+            this.updateWalletStatus('Failed to connect wallet');
+        }
+    }
+
+    async checkWalletConnection() {
+        if (typeof window.ethereum !== 'undefined') {
+            const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+            if (accounts.length > 0) {
+                this.provider = new ethers.providers.Web3Provider(window.ethereum);
+                this.signer = this.provider.getSigner();
+                this.userAddress = accounts[0];
+                this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
+                await this.loadBalances();
+            }
+        }
+    }
+
+    updateWalletStatus(message) {
+        const statusElement = document.getElementById('wallet-status');
+        if (statusElement) {
+            statusElement.textContent = message;
+        }
+    }
+
+    async loadBalances() {
+        try {
+            const usdcBalance = await this.getTokenBalance('USDC');
+            const pyusdBalance = await this.getTokenBalance('PYUSD');
+            
+            document.getElementById('usdc-balance').textContent = `$${usdcBalance.toFixed(2)}`;
+            document.getElementById('pyusd-balance').textContent = `$${pyusdBalance.toFixed(2)}`;
+            document.getElementById('total-balance').textContent = `$${(usdcBalance + pyusdBalance).toFixed(2)}`;
+            
+            await this.loadTransactionHistory();
+            
+        } catch (error) {
+            console.error('Error loading balances:', error);
+        }
+    }
+
+    async getTokenBalance(tokenSymbol) {
+        // ERC-20 ABI for balance checking
+        const erc20ABI = [
+            "function balanceOf(address owner) view returns (uint256)",
+            "function decimals() view returns (uint8)"
+        ];
+        
+        try {
+            const contract = new ethers.Contract(this.contracts[tokenSymbol], erc20ABI, this.provider);
+            const balance = await contract.balanceOf(this.userAddress);
+            const decimals = await contract.decimals();
+            
+            return parseFloat(ethers.utils.formatUnits(balance, decimals));
+        } catch (error) {
+            console.error(`Error getting ${tokenSymbol} balance:`, error);
+            return 0;
+        }
+    }
+
+    async handleTransfer() {
+        const recipient = document.getElementById('recipient').value;
+        const amount = parseFloat(document.getElementById('amount').value);
+        const currency = document.getElementById('currency').value;
+        const purpose = document.getElementById('purpose').value;
+
+        try {
+            // Validate inputs
+            if (!recipient || !amount || amount <= 0) {
+                alert('Please enter valid recipient and amount');
+                return;
+            }
+
+            // Check if recipient is a phone number (for Fern integration)
+            if (this.isPhoneNumber(recipient)) {
+                await this.sendViaFern(recipient, amount, currency, purpose);
+            } else {
+                await this.sendViaBlockchain(recipient, amount, currency);
+            }
+
+        } catch (error) {
+            console.error('Transfer error:', error);
+            alert('Transfer failed. Please try again.');
+        }
+    }
+
+    isPhoneNumber(input) {
+        const phoneRegex = /^\+?[\d\s\-\(\)]+$/;
+        return phoneRegex.test(input) && input.replace(/\D/g, '').length >= 10;
+    }
+
+    async sendViaFern(phoneNumber, amount, currency, purpose) {
+        try {
+            // Integrate with Fern API for phone-based transfers
+            const fernResponse = await fetch(`${this.fernBaseURL}/transfer`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${this.fernAPIKey}`
+                },
+                body: JSON.stringify({
+                    recipient_phone: phoneNumber,
+                    amount: amount,
+                    currency: currency,
+                    purpose: purpose,
+                    sender_address: this.userAddress
+                })
+            });
+
+            if (fernResponse.ok) {
+                const result = await fernResponse.json();
+                alert('Transfer initiated successfully via Fern!');
+                this.recordTransaction('fern_transfer', amount, currency, phoneNumber);
+                await this.loadBalances();
+            } else {
+                throw new Error('Fern API error');
+            }
+        } catch (error) {
+            console.error('Fern transfer error:', error);
+            alert('Fern transfer failed. Please try blockchain transfer.');
+        }
+    }
+
+    async sendViaBlockchain(address, amount, currency) {
+        const erc20ABI = [
+            "function transfer(address to, uint256 amount) returns (bool)"
+        ];
+
+        try {
+            const contract = new ethers.Contract(this.contracts[currency], erc20ABI, this.signer);
+            const decimals = currency === 'USDC' ? 6 : 18; // USDC has 6 decimals, PYUSD has 18
+            const transferAmount = ethers.utils.parseUnits(amount.toString(), decimals);
+
+            const tx = await contract.transfer(address, transferAmount);
+            await tx.wait();
+
+            alert('Blockchain transfer successful!');
+            this.recordTransaction('blockchain_transfer', amount, currency, address);
+            await this.loadBalances();
+
+        } catch (error) {
+            console.error('Blockchain transfer error:', error);
+            throw error;
+        }
+    }
+
+    recordTransaction(type, amount, currency, recipient) {
+        const transactions = JSON.parse(localStorage.getItem('transactions') || '[]');
+        transactions.unshift({
+            id: Date.now(),
+            type: type,
+            amount: amount,
+            currency: currency,
+            recipient: recipient,
+            timestamp: new Date().toISOString(),
+            status: 'completed'
+        });
+        
+        // Keep only last 50 transactions
+        if (transactions.length > 50) {
+            transactions.splice(50);
+        }
+        
+        localStorage.setItem('transactions', JSON.stringify(transactions));
+    }
+
+    async loadTransactionHistory() {
+        const transactions = JSON.parse(localStorage.getItem('transactions') || '[]');
+        const transactionList = document.getElementById('transaction-list');
+        
+        if (transactions.length === 0) {
+            transactionList.innerHTML = '<p>No transactions yet</p>';
+            return;
+        }
+
+        transactionList.innerHTML = transactions.slice(0, 10).map(tx => `
+            <div class="transaction-item">
+                <div class="transaction-info">
+                    <span class="transaction-type">${tx.type.replace('_', ' ').toUpperCase()}</span>
+                    <span class="transaction-amount">-$${tx.amount} ${tx.currency}</span>
+                </div>
+                <div class="transaction-details">
+                    <span class="transaction-recipient">${this.formatRecipient(tx.recipient)}</span>
+                    <span class="transaction-date">${new Date(tx.timestamp).toLocaleDateString()}</span>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    formatRecipient(recipient) {
+        if (this.isPhoneNumber(recipient)) {
+            return `Phone: ${recipient}`;
+        }
+        return `${recipient.substring(0, 6)}...${recipient.substring(38)}`;
+    }
+
+    loadFernAPIKey() {
+        // In production, this should be loaded securely from environment variables
+        // For now, you can set it directly here with your Fern API key
+        this.fernAPIKey = 'your_fern_api_key_here';
+    }
+
+    showTransferForm() {
+        this.showSection('transfer');
+    }
+
+    showTopUpForm() {
+        alert('Top-up functionality coming soon! Please use your wallet to add funds.');
+    }
+
+    showBillPayForm() {
+        alert('Bill payment integration coming soon!');
+    }
+}
+
+// Global functions for HTML onclick events
+function connectWallet() {
+    app.connectWallet();
+}
+
+function showTransferForm() {
+    app.showTransferForm();
+}
+
+function showTopUpForm() {
+    app.showTopUpForm();
+}
+
+function showBillPayForm() {
+    app.showBillPayForm();
+}
+
+// Initialize the app when the page loads
+let app;
+document.addEventListener('DOMContentLoaded', () => {
+    app = new KiteRunnerApp();
+});

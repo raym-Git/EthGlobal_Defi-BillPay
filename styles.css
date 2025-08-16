@@ -202,6 +202,181 @@ footer {
     padding: 20px 0;
 }
 
+/* Dashboard Styles */
+.hidden {
+    display: none !important;
+}
+
+.wallet-status {
+    margin-top: 15px;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 5px;
+    font-size: 0.9rem;
+}
+
+.dashboard {
+    padding: 80px 0;
+    background-color: #f8f6f0;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 30px;
+    margin-top: 40px;
+}
+
+.balance-card, .quick-actions, .recent-transactions {
+    background: white;
+    padding: 30px;
+    border-radius: 10px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.balance-card {
+    grid-column: 1 / -1;
+    text-align: center;
+}
+
+.balance-amount {
+    font-size: 3rem;
+    color: #2c7a7b;
+    font-weight: bold;
+    margin: 20px 0;
+}
+
+.balance-breakdown {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    margin-top: 20px;
+}
+
+.balance-breakdown div {
+    font-size: 1.1rem;
+    color: #666;
+}
+
+.quick-actions button {
+    display: block;
+    width: 100%;
+    margin: 10px 0;
+    padding: 15px;
+    background-color: #38b2ac;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.quick-actions button:hover {
+    background-color: #2c7a7b;
+}
+
+.recent-transactions {
+    grid-column: 1 / -1;
+}
+
+.transaction-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 0;
+    border-bottom: 1px solid #eee;
+}
+
+.transaction-info {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.transaction-type {
+    font-weight: bold;
+    color: #2c7a7b;
+    font-size: 0.9rem;
+}
+
+.transaction-amount {
+    color: #e53e3e;
+    font-weight: bold;
+}
+
+.transaction-details {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    text-align: right;
+}
+
+.transaction-recipient {
+    font-size: 0.9rem;
+    color: #666;
+}
+
+.transaction-date {
+    font-size: 0.8rem;
+    color: #999;
+}
+
+/* Transfer Form Styles */
+.transfer {
+    padding: 80px 0;
+    background-color: white;
+}
+
+.transfer-form {
+    max-width: 500px;
+    margin: 0 auto;
+    background: #f8f6f0;
+    padding: 40px;
+    border-radius: 10px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+    color: #2c7a7b;
+}
+
+.form-group input,
+.form-group select {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #e2e8f0;
+    border-radius: 5px;
+    font-size: 1rem;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: #38b2ac;
+}
+
+.transfer-form button {
+    width: 100%;
+    padding: 15px;
+    background-color: #38b2ac;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.transfer-form button:hover {
+    background-color: #2c7a7b;
+}
+
 @media (max-width: 768px) {
     nav {
         flex-direction: column;
@@ -214,5 +389,24 @@ footer {
     
     .features-grid {
         grid-template-columns: 1fr;
+    }
+    
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .balance-breakdown {
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .transaction-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    
+    .transaction-details {
+        text-align: left;
     }
 }

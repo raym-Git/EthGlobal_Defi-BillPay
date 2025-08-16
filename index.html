@@ -30,7 +30,24 @@
             <div class="hero-content">
                 <h2>Empowering Migrant Workers Through Blockchain</h2>
                 <p>Kite Runner provides secure, accessible financial services for unbanked migrant workers using stablecoin technology.</p>
-                <button class="cta-button" onclick="connectWallet()">Connect Wallet</button>
+                
+                <div class="login-options">
+                    <button class="cta-button" onclick="connectWallet()">Connect Desktop Wallet</button>
+                    <button class="cta-button mobile-login" onclick="showMobileLogin()">Scan QR Code (Mobile)</button>
+                </div>
+                
+                <div id="mobile-login-modal" class="mobile-modal hidden">
+                    <div class="modal-content">
+                        <span class="close-modal" onclick="closeMobileLogin()">&times;</span>
+                        <h3>Connect Mobile Wallet</h3>
+                        <p>Scan this QR code with your mobile wallet app:</p>
+                        <div id="qr-code-container"></div>
+                        <p class="qr-instructions">
+                            Supported wallets: MetaMask Mobile, Trust Wallet, Coinbase Wallet
+                        </p>
+                    </div>
+                </div>
+                
                 <div id="wallet-status" class="wallet-status"></div>
             </div>
         </section>

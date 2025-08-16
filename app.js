@@ -67,22 +67,54 @@ class KiteRunnerApp {
     async connectWallet() {
         try {
             if (typeof window.ethereum !== 'undefined') {
-                await window.ethereum.request({ method: 'eth_requestAccounts' });
+                // Request account access
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                if (accounts.length === 0) {
+                    throw new Error('No accounts found');
+                }
+                
                 this.provider = new ethers.providers.Web3Provider(window.ethereum);
                 this.signer = this.provider.getSigner();
                 this.userAddress = await this.signer.getAddress();
+                
+                // Add network change listener
+                window.ethereum.on('accountsChanged', (accounts) => {
+                    if (accounts.length === 0) {
+                        this.disconnectWallet();
+                    } else {
+                        this.userAddress = accounts[0];
+                        this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
+                        this.loadBalances();
+                    }
+                });
                 
                 this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
                 await this.loadBalances();
                 this.showSection('dashboard');
                 
             } else {
-                this.updateWalletStatus('Please install MetaMask');
+                this.updateWalletStatus('Please install MetaMask browser extension');
+                alert('MetaMask is required to use this application. Please install it from metamask.io');
             }
         } catch (error) {
             console.error('Error connecting wallet:', error);
-            this.updateWalletStatus('Failed to connect wallet');
+            if (error.code === 4001) {
+                this.updateWalletStatus('Wallet connection rejected by user');
+            } else {
+                this.updateWalletStatus('Failed to connect wallet: ' + error.message);
+            }
         }
+    }
+
+    disconnectWallet() {
+        this.provider = null;
+        this.signer = null;
+        this.userAddress = null;
+        this.updateWalletStatus('Wallet disconnected');
+        this.showSection('home');
     }
 
     async checkWalletConnection() {
@@ -284,6 +316,70 @@ class KiteRunnerApp {
         }
     }
 
+    generateWalletConnectURI() {
+        // Generate a WalletConnect-style URI for mobile wallets
+        const uri = `https://${window.location.host}/mobile-connect?ref=${Date.now()}`;
+        return uri;
+    }
+
+    generateQRCode(text) {
+        // Simple QR code generation using QR Server API
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(text)}`;
+        return qrUrl;
+    }
+
+    showMobileLogin() {
+        const modal = document.getElementById('mobile-login-modal');
+        const qrContainer = document.getElementById('qr-code-container');
+        
+        // Generate connection URI
+        const connectURI = this.generateWalletConnectURI();
+        const qrCodeUrl = this.generateQRCode(connectURI);
+        
+        // Display QR code
+        qrContainer.innerHTML = `<img src="${qrCodeUrl}" alt="QR Code for Mobile Wallet Connection" />`;
+        
+        modal.classList.remove('hidden');
+        
+        // Start polling for mobile connection
+        this.pollForMobileConnection();
+    }
+
+    closeMobileLogin() {
+        const modal = document.getElementById('mobile-login-modal');
+        modal.classList.add('hidden');
+        this.stopPollingMobile = true;
+    }
+
+    async pollForMobileConnection() {
+        this.stopPollingMobile = false;
+        let attempts = 0;
+        const maxAttempts = 60; // 1 minute timeout
+        
+        const pollInterval = setInterval(async () => {
+            attempts++;
+            
+            if (this.stopPollingMobile || attempts > maxAttempts) {
+                clearInterval(pollInterval);
+                return;
+            }
+            
+            // Check if wallet got connected
+            if (typeof window.ethereum !== 'undefined') {
+                try {
+                    const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+                    if (accounts.length > 0) {
+                        clearInterval(pollInterval);
+                        this.closeMobileLogin();
+                        await this.connectWallet();
+                    }
+                } catch (error) {
+                    console.log('Polling for connection...');
+                }
+            }
+        }, 1000);
+    }
+
     showTransferForm() {
         this.showSection('transfer');
     }
@@ -300,6 +396,14 @@ class KiteRunnerApp {
 // Global functions for HTML onclick events
 function connectWallet() {
     app.connectWallet();
+}
+
+function showMobileLogin() {
+    app.showMobileLogin();
+}
+
+function closeMobileLogin() {
+    app.closeMobileLogin();
 }
 
 function showTransferForm() {

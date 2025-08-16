@@ -450,6 +450,102 @@ class KiteRunnerApp {
     showBillPayForm() {
         alert('Bill payment integration coming soon!');
     }
+
+    showBillScannerForm() {
+        this.showSection('bill-scanner');
+        this.loadPendingBillRequests();
+    }
+
+    async loadPendingBillRequests() {
+        if (!this.billScanner) {
+            this.billScanner = new BillScanner();
+        }
+
+        const userPhone = this.getUserPhone();
+        if (!userPhone) return;
+
+        const pendingRequests = this.billScanner.getPendingRequests(userPhone);
+        this.displayPendingRequests(pendingRequests);
+    }
+
+    getUserPhone() {
+        // Get user's phone number from profile or localStorage
+        return localStorage.getItem('userPhone') || null;
+    }
+
+    displayPendingRequests(requests) {
+        const requestsList = document.getElementById('requests-list');
+        
+        if (requests.length === 0) {
+            requestsList.innerHTML = '<p>No pending requests</p>';
+            return;
+        }
+
+        requestsList.innerHTML = requests.map(request => `
+            <div class="request-item urgency-${request.urgency}">
+                <div class="request-header">
+                    <span class="request-amount">$${request.amount}</span>
+                    <span class="request-urgency">${request.urgency.toUpperCase()}</span>
+                </div>
+                <div class="request-details">
+                    <p><strong>Bill Type:</strong> ${request.billInfo.billType}</p>
+                    <p><strong>Provider:</strong> ${request.billInfo.provider || 'Unknown'}</p>
+                    <p><strong>Due Date:</strong> ${request.dueDate ? new Date(request.dueDate).toLocaleDateString() : 'Unknown'}</p>
+                    <p><strong>From:</strong> ${request.requesterPhone || 'Family Member'}</p>
+                </div>
+                <div class="request-actions">
+                    <button class="pay-btn" onclick="payBillRequest('${request.id}')">Pay Bill</button>
+                    <button class="reject-btn" onclick="rejectBillRequest('${request.id}')">Reject</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async payBillRequest(requestId) {
+        try {
+            const requests = JSON.parse(localStorage.getItem('billPaymentRequests') || '[]');
+            const request = requests.find(req => req.id === requestId);
+            
+            if (!request) {
+                alert('Request not found');
+                return;
+            }
+
+            // Simulate payment processing
+            const confirmation = confirm(`Pay $${request.amount} for ${request.billInfo.billType} bill?`);
+            if (!confirmation) return;
+
+            // Update request status
+            request.status = 'paid';
+            request.paidAt = new Date().toISOString();
+            
+            const index = requests.findIndex(req => req.id === requestId);
+            requests[index] = request;
+            localStorage.setItem('billPaymentRequests', JSON.stringify(requests));
+
+            // Record transaction
+            this.recordTransaction('bill_payment', request.amount, 'USDC', request.requesterPhone);
+            
+            alert('Bill payment successful!');
+            this.loadPendingBillRequests();
+            await this.loadBalances();
+
+        } catch (error) {
+            console.error('Bill payment error:', error);
+            alert('Payment failed. Please try again.');
+        }
+    }
+
+    rejectBillRequest(requestId) {
+        const requests = JSON.parse(localStorage.getItem('billPaymentRequests') || '[]');
+        const index = requests.findIndex(req => req.id === requestId);
+        
+        if (index !== -1) {
+            requests[index].status = 'rejected';
+            localStorage.setItem('billPaymentRequests', JSON.stringify(requests));
+            this.loadPendingBillRequests();
+        }
+    }
 }
 
 // Global functions for HTML onclick events
@@ -475,6 +571,120 @@ function showTopUpForm() {
 
 function showBillPayForm() {
     app.showBillPayForm();
+}
+
+function showBillScannerForm() {
+    app.showBillScannerForm();
+}
+
+// Bill scanner global functions
+let billScanner = null;
+
+async function startBillScanning() {
+    try {
+        if (!billScanner) {
+            billScanner = new BillScanner();
+        }
+        
+        await billScanner.initializeCamera();
+        document.getElementById('start-camera').disabled = true;
+        document.getElementById('capture-bill').disabled = false;
+    } catch (error) {
+        alert('Camera access failed: ' + error.message);
+    }
+}
+
+async function captureBill() {
+    try {
+        const imageData = billScanner.captureImage();
+        await processBillImage(imageData);
+    } catch (error) {
+        alert('Failed to capture bill: ' + error.message);
+    }
+}
+
+async function uploadBillImage(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+        await processBillImage(e.target.result);
+    };
+    reader.readAsDataURL(file);
+}
+
+async function processBillImage(imageData) {
+    try {
+        if (!billScanner) {
+            billScanner = new BillScanner();
+        }
+
+        // Show loading state
+        document.getElementById('bill-info').classList.add('hidden');
+        document.getElementById('scanned-amount').textContent = 'Processing...';
+
+        const ocrText = await billScanner.processImageOCR(imageData);
+        const billInfo = billScanner.extractBillInfo(ocrText);
+
+        // Display results
+        displayBillInfo(billInfo);
+
+    } catch (error) {
+        alert('Failed to process bill image: ' + error.message);
+    }
+}
+
+function displayBillInfo(billInfo) {
+    document.getElementById('scanned-amount').textContent = billInfo.amount ? `$${billInfo.amount}` : 'Not detected';
+    document.getElementById('scanned-due-date').textContent = billInfo.dueDate ? billInfo.dueDate.toLocaleDateString() : 'Not detected';
+    document.getElementById('scanned-bill-type').textContent = billInfo.billType || 'Unknown';
+    document.getElementById('scanned-provider').textContent = billInfo.provider || 'Not detected';
+    document.getElementById('scan-confidence').textContent = `${billInfo.confidence}%`;
+
+    document.getElementById('bill-info').classList.remove('hidden');
+    
+    if (billInfo.amount && billInfo.confidence > 50) {
+        document.getElementById('family-member-section').classList.remove('hidden');
+    }
+}
+
+async function sendBillPaymentRequest() {
+    try {
+        const familyPhone = document.getElementById('family-phone').value;
+        if (!familyPhone) {
+            alert('Please enter family member phone number');
+            return;
+        }
+
+        const billInfo = {
+            amount: parseFloat(document.getElementById('scanned-amount').textContent.replace('$', '')),
+            dueDate: new Date(document.getElementById('scanned-due-date').textContent),
+            billType: document.getElementById('scanned-bill-type').textContent,
+            provider: document.getElementById('scanned-provider').textContent
+        };
+
+        const paymentRequest = await billScanner.createPaymentRequest(billInfo, familyPhone);
+        await billScanner.notifyFamilyMember(paymentRequest);
+
+        alert('Payment request sent successfully!');
+        
+        // Reset form
+        document.getElementById('family-phone').value = '';
+        document.getElementById('bill-info').classList.add('hidden');
+        document.getElementById('family-member-section').classList.add('hidden');
+
+    } catch (error) {
+        alert('Failed to send payment request: ' + error.message);
+    }
+}
+
+function payBillRequest(requestId) {
+    app.payBillRequest(requestId);
+}
+
+function rejectBillRequest(requestId) {
+    app.rejectBillRequest(requestId);
 }
 
 // Initialize the app when the page loads

@@ -13,6 +13,7 @@
             document.write('<script src="https://unpkg.com/ethers@5.7.2/dist/ethers.umd.min.js"><\/script>');
         }
     </script>
+    <script src="https://unpkg.com/tesseract.js@4.1.1/dist/tesseract.min.js"></script>
 </head>
 <body>
     <header>
@@ -75,6 +76,7 @@
                         <button onclick="showTransferForm()">Send Money</button>
                         <button onclick="showTopUpForm()">Add Funds</button>
                         <button onclick="showBillPayForm()">Pay Bills</button>
+                        <button onclick="showBillScannerForm()">Scan Bill</button>
                     </div>
                     <div class="recent-transactions">
                         <h3>Recent Transactions</h3>
@@ -116,6 +118,66 @@
                     </div>
                     <button type="submit">Send Money</button>
                 </form>
+            </div>
+        </section>
+
+        <section id="bill-scanner" class="bill-scanner hidden">
+            <div class="container">
+                <h2>Scan Utility Bill</h2>
+                <div class="scanner-container">
+                    <div class="camera-section">
+                        <video id="camera-feed" autoplay playsinline></video>
+                        <canvas id="capture-canvas" style="display: none;"></canvas>
+                        <div class="camera-controls">
+                            <button id="start-camera" onclick="startBillScanning()">Start Camera</button>
+                            <button id="capture-bill" onclick="captureBill()" disabled>Capture Bill</button>
+                            <input type="file" id="upload-bill" accept="image/*" onchange="uploadBillImage(event)">
+                            <label for="upload-bill" class="upload-btn">Upload Image</label>
+                        </div>
+                    </div>
+                    
+                    <div class="scan-results">
+                        <h3>Scanned Bill Information</h3>
+                        <div id="bill-info" class="bill-info-card hidden">
+                            <div class="info-row">
+                                <label>Amount:</label>
+                                <span id="scanned-amount">-</span>
+                            </div>
+                            <div class="info-row">
+                                <label>Due Date:</label>
+                                <span id="scanned-due-date">-</span>
+                            </div>
+                            <div class="info-row">
+                                <label>Bill Type:</label>
+                                <span id="scanned-bill-type">-</span>
+                            </div>
+                            <div class="info-row">
+                                <label>Provider:</label>
+                                <span id="scanned-provider">-</span>
+                            </div>
+                            <div class="info-row">
+                                <label>Confidence:</label>
+                                <span id="scan-confidence">-</span>
+                            </div>
+                        </div>
+                        
+                        <div id="family-member-section" class="hidden">
+                            <h4>Send to Family Member</h4>
+                            <div class="form-group">
+                                <label for="family-phone">Family Member Phone:</label>
+                                <input type="tel" id="family-phone" placeholder="+1234567890">
+                            </div>
+                            <button onclick="sendBillPaymentRequest()" class="cta-button">Send Payment Request</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="pending-requests" class="pending-requests">
+                    <h3>Pending Bill Payment Requests</h3>
+                    <div id="requests-list">
+                        <p>No pending requests</p>
+                    </div>
+                </div>
             </div>
         </section>
 

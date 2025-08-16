@@ -66,24 +66,27 @@ class KiteRunnerApp {
 
     async connectWallet() {
         try {
+            console.log('Starting wallet connection...');
+            
             // Check if MetaMask is installed
-            if (!window.ethereum) {
+            if (typeof window.ethereum === 'undefined') {
                 this.updateWalletStatus('MetaMask not detected');
                 alert('MetaMask is required. Please install it from metamask.io and refresh the page.');
                 return;
             }
 
-            // Check if it's MetaMask specifically
-            if (!window.ethereum.isMetaMask) {
-                console.warn('Non-MetaMask wallet detected');
-            }
-
             this.updateWalletStatus('Connecting wallet...');
+            console.log('MetaMask detected, requesting accounts...');
 
-            // Request account access
-            const accounts = await window.ethereum.request({ 
-                method: 'eth_requestAccounts' 
-            });
+            // Request account access with timeout
+            const accounts = await Promise.race([
+                window.ethereum.request({ method: 'eth_requestAccounts' }),
+                new Promise((_, reject) => 
+                    setTimeout(() => reject(new Error('Connection timeout')), 30000)
+                )
+            ]);
+            
+            console.log('Accounts received:', accounts);
             
             if (!accounts || accounts.length === 0) {
                 throw new Error('No accounts returned from wallet');
@@ -91,21 +94,12 @@ class KiteRunnerApp {
             
             // Initialize ethers provider
             this.provider = new ethers.providers.Web3Provider(window.ethereum);
-            
-            // Get network information
-            const network = await this.provider.getNetwork();
-            console.log('Connected to network:', network);
-            
             this.signer = this.provider.getSigner();
             this.userAddress = accounts[0];
             
-            // Verify the signer address matches
-            const signerAddress = await this.signer.getAddress();
-            if (signerAddress.toLowerCase() !== this.userAddress.toLowerCase()) {
-                throw new Error('Address mismatch between provider and signer');
-            }
+            console.log('Provider initialized, user address:', this.userAddress);
             
-            // Set up event listeners (remove existing listeners first)
+            // Set up event listeners
             this.setupWalletEventListeners();
             
             this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
@@ -114,18 +108,27 @@ class KiteRunnerApp {
             await this.loadBalances();
             this.showSection('dashboard');
             
+            console.log('Wallet connection successful');
+            
         } catch (error) {
             console.error('Wallet connection error:', error);
             
+            let errorMessage = 'Connection failed';
+            
             if (error.code === 4001) {
-                this.updateWalletStatus('Connection rejected by user');
+                errorMessage = 'Connection rejected by user';
             } else if (error.code === -32002) {
-                this.updateWalletStatus('Connection request pending in MetaMask');
+                errorMessage = 'Connection request pending in MetaMask';
             } else if (error.message.includes('User rejected')) {
-                this.updateWalletStatus('Connection rejected by user');
+                errorMessage = 'Connection rejected by user';
+            } else if (error.message.includes('timeout')) {
+                errorMessage = 'Connection timeout - please try again';
             } else {
-                this.updateWalletStatus(`Connection failed: ${error.message}`);
+                errorMessage = `Connection failed: ${error.message}`;
             }
+            
+            this.updateWalletStatus(errorMessage);
+            alert(errorMessage);
         }
     }
 
@@ -477,8 +480,18 @@ function showBillPayForm() {
 // Initialize the app when the page loads
 let app;
 document.addEventListener('DOMContentLoaded', () => {
-    // Wait a bit for MetaMask to inject
-    setTimeout(() => {
-        app = new KiteRunnerApp();
-    }, 100);
+    // Wait for MetaMask to fully inject
+    const initApp = () => {
+        if (typeof window.ethereum !== 'undefined') {
+            app = new KiteRunnerApp();
+        } else {
+            // If MetaMask isn't detected, still initialize the app
+            setTimeout(() => {
+                app = new KiteRunnerApp();
+            }, 500);
+        }
+    };
+    
+    // Try immediate initialization, then fallback
+    setTimeout(initApp, 100);
 });

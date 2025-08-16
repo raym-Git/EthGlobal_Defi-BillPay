@@ -6,13 +6,24 @@ channel = "stable-25_05"
 runButton = "Start Website"
 
 [[workflows.workflow]]
+name = "Run"
+mode = "sequential"
+author = 22831541
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python -m http.server 5000"
+
+[[workflows.workflow]]
 name = "Start Website"
 author = 22831541
 mode = "sequential"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python -m http.server 5000"
+args = "echo \"Static website ready! Use Deployments to make it live.\""
 
 [deployment]
-run = ["sh", "-c", "python -m http.server 5000"]
+deploymentTarget = "static"
+publicDir = "./"
+run = ["sh", "-c", "echo 'Static site deployment'"]

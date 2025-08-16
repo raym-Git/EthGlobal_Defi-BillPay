@@ -5,8 +5,9 @@ class KiteRunnerApp {
         this.provider = null;
         this.signer = null;
         this.userAddress = null;
-        this.fernAPIKey = null; // Set this with your Fern API key
+        this.fernAPIKey = null; // Will be loaded from environment
         this.fernBaseURL = 'https://api.fern.com'; // Replace with actual Fern API URL
+        this.fernClient = null;
         
         // Contract addresses (replace with actual deployed contract addresses)
         this.contracts = {
@@ -23,6 +24,11 @@ class KiteRunnerApp {
         this.setupEventListeners();
         await this.checkWalletConnection();
         this.loadFernAPIKey();
+        
+        // Initialize Fern client if API key is available
+        if (this.fernAPIKey) {
+            this.fernClient = new FernAPIClient(this.fernAPIKey, this.fernBaseURL);
+        }
     }
 
     setupEventListeners() {
@@ -271,9 +277,11 @@ class KiteRunnerApp {
     }
 
     loadFernAPIKey() {
-        // In production, this should be loaded securely from environment variables
-        // For now, you can set it directly here with your Fern API key
-        this.fernAPIKey = 'your_fern_api_key_here';
+        // Load FERN API key from environment variables (Replit Secrets)
+        this.fernAPIKey = process.env.FERN_API_KEY;
+        if (!this.fernAPIKey) {
+            console.warn('FERN_API_KEY not found in environment variables');
+        }
     }
 
     showTransferForm() {

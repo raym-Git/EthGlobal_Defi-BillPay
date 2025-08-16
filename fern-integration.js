@@ -1,8 +1,8 @@
 
 // Fern API Integration for KiteRunner
 class FernAPIClient {
-    constructor(apiKey, baseURL = 'https://api.fern.com') {
-        this.apiKey = apiKey;
+    constructor(apiKey = null, baseURL = 'https://api.fern.com') {
+        this.apiKey = apiKey || process.env.FERN_API_KEY;
         this.baseURL = baseURL;
         this.headers = {
             'Content-Type': 'application/json',

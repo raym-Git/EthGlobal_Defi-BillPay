@@ -1,7 +1,7 @@
 
 // Fern API Integration for KiteRunner
 class FernAPIClient {
-    constructor(apiKey = null, baseURL = 'https://api.fern.com') {
+    constructor(apiKey = null, baseURL = 'https://api.fernhq.com/') {
         this.apiKey = apiKey || process.env.FERN_API_KEY;
         this.baseURL = baseURL;
         this.headers = {

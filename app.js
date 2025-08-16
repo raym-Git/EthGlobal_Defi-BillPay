@@ -6,7 +6,7 @@ class KiteRunnerApp {
         this.signer = null;
         this.userAddress = null;
         this.fernAPIKey = null; // Will be loaded from environment
-        this.fernBaseURL = 'https://api.fern.com'; // Replace with actual Fern API URL
+        this.fernBaseURL = 'https://api.fernhq.com/'; // FernHQ API URL
         this.fernClient = null;
         
         // Contract addresses (replace with actual deployed contract addresses)

@@ -429,9 +429,15 @@ class KiteRunnerApp {
     }
 
     updateNetworkButtonStates() {
+        // Dashboard buttons
         const mainnetBtn = document.getElementById('mainnet-btn');
         const sepoliaBtn = document.getElementById('sepolia-btn');
+        
+        // Transfer page buttons
+        const transferMainnetBtn = document.getElementById('transfer-mainnet-btn');
+        const transferSepoliaBtn = document.getElementById('transfer-sepolia-btn');
 
+        // Update dashboard buttons
         if (mainnetBtn && sepoliaBtn) {
             // Remove all state classes from both buttons
             mainnetBtn.classList.remove('active', 'inactive');
@@ -448,6 +454,26 @@ class KiteRunnerApp {
                 mainnetBtn.classList.add('inactive');
                 sepoliaBtn.textContent = 'Sepolia';
                 mainnetBtn.textContent = 'EthMainnet';
+            }
+        }
+
+        // Update transfer page buttons
+        if (transferMainnetBtn && transferSepoliaBtn) {
+            // Remove all state classes from both buttons
+            transferMainnetBtn.classList.remove('active', 'inactive');
+            transferSepoliaBtn.classList.remove('active', 'inactive');
+
+            // Set button states based on current network
+            if (this.currentNetwork === 'mainnet') {
+                transferMainnetBtn.classList.add('active');
+                transferSepoliaBtn.classList.add('inactive');
+                transferMainnetBtn.textContent = 'EthMainnet';
+                transferSepoliaBtn.textContent = 'Sepolia';
+            } else {
+                transferSepoliaBtn.classList.add('active');
+                transferMainnetBtn.classList.add('inactive');
+                transferSepoliaBtn.textContent = 'Sepolia';
+                transferMainnetBtn.textContent = 'EthMainnet';
             }
         }
     }
@@ -840,6 +866,10 @@ class KiteRunnerApp {
 
     showTransferForm() {
         this.showSection('transfer');
+        // Update network button states when showing transfer form
+        this.updateNetworkButtonStates();
+        // Update currency options based on current network
+        this.updateCurrencyOptions();
     }
 
     showTopUpForm() {

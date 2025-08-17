@@ -96,6 +96,10 @@
         <section id="transfer" class="transfer hidden">
             <div class="container">
                 <h2>Send Money</h2>
+                <div class="network-controls">
+                    <button class="network-btn" id="transfer-mainnet-btn" onclick="switchToMainnet()">EthMainnet</button>
+                    <button class="network-btn" id="transfer-sepolia-btn" onclick="switchToSepolia()">Sepolia</button>
+                </div>
                 <form id="transfer-form" class="transfer-form">
                     <div class="form-group">
                         <label for="recipient">Recipient Address or Phone</label>

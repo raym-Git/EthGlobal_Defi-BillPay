@@ -271,22 +271,41 @@ class KiteRunnerApp {
 
     async loadBalances() {
         try {
-            const usdcBalance = await this.getTokenBalance('USDC');
-            const pyusdBalance = await this.getTokenBalance('PYUSD');
+            // Get Sepolia ETH balance first (most important for testnet)
             const ethBalance = await this.getETHBalance();
+            
+            // Try to get token balances, but don't fail if contracts don't exist
+            let usdcBalance = 0;
+            let pyusdBalance = 0;
+            
+            try {
+                usdcBalance = await this.getTokenBalance('USDC');
+            } catch (error) {
+                console.log('USDC contract not available on Sepolia, using 0 balance');
+            }
+            
+            try {
+                pyusdBalance = await this.getTokenBalance('PYUSD');
+            } catch (error) {
+                console.log('PYUSD contract not available on Sepolia, using 0 balance');
+            }
 
-            document.getElementById('usdc-balance').textContent = `$${usdcBalance.toFixed(2)}`;
-            document.getElementById('pyusd-balance').textContent = `$${pyusdBalance.toFixed(2)}`;
-            document.getElementById('eth-balance').textContent = `${ethBalance.toFixed(4)} SepoliaETH`;
+            document.getElementById('usdc-balance').textContent = `${usdcBalance.toFixed(6)} USDC`;
+            document.getElementById('pyusd-balance').textContent = `${pyusdBalance.toFixed(6)} PYUSD`;
+            document.getElementById('eth-balance').textContent = `${ethBalance.toFixed(6)} SepoliaETH`;
 
-            // For total balance, we'll use testnet values (no real USD conversion needed)
-            const ethUSDValue = ethBalance * 0; // Testnet ETH has no USD value
-            document.getElementById('total-balance').textContent = `$${(usdcBalance + pyusdBalance).toFixed(2)} + ${ethBalance.toFixed(4)} SepoliaETH`;
+            // For testnet, show the actual balances available
+            document.getElementById('total-balance').textContent = `${ethBalance.toFixed(6)} SepoliaETH + ${usdcBalance.toFixed(2)} USDC + ${pyusdBalance.toFixed(2)} PYUSD`;
 
             await this.loadTransactionHistory();
 
         } catch (error) {
             console.error('Error loading balances:', error);
+            // Set default values if balance loading fails
+            document.getElementById('total-balance').textContent = 'Error loading balances';
+            document.getElementById('usdc-balance').textContent = '0 USDC';
+            document.getElementById('pyusd-balance').textContent = '0 PYUSD';
+            document.getElementById('eth-balance').textContent = '0 SepoliaETH';
         }
     }
 
@@ -311,9 +330,19 @@ class KiteRunnerApp {
 
     async getETHBalance() {
         try {
+            if (!this.provider || !this.userAddress) {
+                console.log('Provider or user address not available');
+                return 0;
+            }
+
             const balance = await this.provider.getBalance(this.userAddress);
             const ethBalance = parseFloat(ethers.utils.formatEther(balance));
-            console.log(`Sepolia ETH balance: ${ethBalance}`);
+            console.log(`Sepolia ETH balance: ${ethBalance} ETH`);
+            
+            // Verify we're on the correct network
+            const network = await this.provider.getNetwork();
+            console.log(`Connected to network: ${network.name} (chainId: ${network.chainId})`);
+            
             return ethBalance;
         } catch (error) {
             console.error('Error getting Sepolia ETH balance:', error);
@@ -331,6 +360,14 @@ class KiteRunnerApp {
             // Validate inputs
             if (!recipient || !amount || amount <= 0) {
                 alert('Please enter valid recipient and amount');
+                return;
+            }
+
+            // Verify we're on Sepolia network
+            const network = await this.provider.getNetwork();
+            if (network.chainId !== 11155111) {
+                alert('Please switch to Sepolia testnet in MetaMask to use test coins');
+                await this.switchToSepolia();
                 return;
             }
 
@@ -388,34 +425,80 @@ class KiteRunnerApp {
         try {
             let tx;
 
+            // Verify network
+            const network = await this.provider.getNetwork();
+            if (network.chainId !== 11155111) {
+                throw new Error('Please switch to Sepolia testnet');
+            }
+
+            console.log(`Initiating ${currency} transfer of ${amount} to ${address}`);
+
             if (currency === 'SepoliaETH' || currency === 'ETH') {
+                // Check if user has enough Sepolia ETH
+                const balance = await this.getETHBalance();
+                if (balance < amount) {
+                    throw new Error(`Insufficient Sepolia ETH. You have ${balance.toFixed(6)} ETH, but trying to send ${amount} ETH`);
+                }
+
                 // Handle native Sepolia ETH transfer
                 const transferAmount = ethers.utils.parseEther(amount.toString());
+                
+                console.log(`Sending ${ethers.utils.formatEther(transferAmount)} Sepolia ETH`);
+                
                 tx = await this.signer.sendTransaction({
                     to: address,
-                    value: transferAmount
+                    value: transferAmount,
+                    gasLimit: 21000 // Standard ETH transfer
                 });
             } else {
                 // Handle ERC-20 token transfer
                 const erc20ABI = [
-                    "function transfer(address to, uint256 amount) returns (bool)"
+                    "function transfer(address to, uint256 amount) returns (bool)",
+                    "function balanceOf(address owner) view returns (uint256)",
+                    "function decimals() view returns (uint8)"
                 ];
 
                 const contract = new ethers.Contract(this.contracts[currency], erc20ABI, this.signer);
-                const decimals = currency === 'USDC' ? 6 : 18; // USDC has 6 decimals, PYUSD has 18
+                
+                // Get token decimals
+                const decimals = await contract.decimals();
                 const transferAmount = ethers.utils.parseUnits(amount.toString(), decimals);
+                
+                // Check token balance
+                const tokenBalance = await contract.balanceOf(this.userAddress);
+                if (tokenBalance.lt(transferAmount)) {
+                    const readableBalance = ethers.utils.formatUnits(tokenBalance, decimals);
+                    throw new Error(`Insufficient ${currency}. You have ${readableBalance} ${currency}, but trying to send ${amount} ${currency}`);
+                }
 
+                console.log(`Sending ${amount} ${currency} tokens`);
+                
                 tx = await contract.transfer(address, transferAmount);
             }
 
-            await tx.wait();
+            console.log('Transaction sent, waiting for confirmation...');
+            const receipt = await tx.wait();
+            console.log('Transaction confirmed:', receipt.transactionHash);
 
-            alert('Blockchain transfer successful!');
-            this.recordTransaction('blockchain_transfer', amount, currency, address);
+            alert(`${currency} transfer successful! Transaction: ${receipt.transactionHash}`);
+            this.recordTransaction('blockchain_transfer', amount, currency, address, receipt.transactionHash);
             await this.loadBalances();
 
         } catch (error) {
             console.error('Blockchain transfer error:', error);
+            
+            let errorMessage = 'Transfer failed: ';
+            if (error.message.includes('Insufficient')) {
+                errorMessage = error.message;
+            } else if (error.code === 'INSUFFICIENT_FUNDS') {
+                errorMessage = 'Insufficient funds for gas fees';
+            } else if (error.code === 'USER_REJECTED') {
+                errorMessage = 'Transaction rejected by user';
+            } else {
+                errorMessage += error.message;
+            }
+            
+            alert(errorMessage);
             throw error;
         }
     }

@@ -147,7 +147,7 @@ class KiteRunnerApp {
             await this.loadBalances();
             this.showSection('dashboard');
             
-            // Initialize network button states
+            // Initialize network button states with current network
             this.updateNetworkButtonStates();
 
             console.log('Wallet connection successful');
@@ -190,6 +190,7 @@ class KiteRunnerApp {
             
             // Update UI after successful network switch
             await this.loadBalances();
+            this.updateNetworkButtonStates();
             
         } catch (switchError) {
             // If network is not added, add it (only for testnets)
@@ -203,6 +204,7 @@ class KiteRunnerApp {
                     
                     // Update UI after successful network addition
                     await this.loadBalances();
+                    this.updateNetworkButtonStates();
                     
                 } catch (addError) {
                     console.error(`Failed to add ${networkName} network:`, addError);
@@ -420,23 +422,25 @@ class KiteRunnerApp {
     }
 
     updateNetworkButtonStates() {
-        const mainnetBtn = document.querySelector('button[onclick="switchToMainnet()"]');
-        const sepoliaBtn = document.querySelector('button[onclick="switchToSepolia()"]');
+        const mainnetBtn = document.getElementById('mainnet-btn');
+        const sepoliaBtn = document.getElementById('sepolia-btn');
 
         if (mainnetBtn && sepoliaBtn) {
-            // Remove active class from both buttons
-            mainnetBtn.classList.remove('active');
-            sepoliaBtn.classList.remove('active');
+            // Remove all state classes from both buttons
+            mainnetBtn.classList.remove('active', 'inactive');
+            sepoliaBtn.classList.remove('active', 'inactive');
 
-            // Add active class to current network button
+            // Set button states based on current network
             if (this.currentNetwork === 'mainnet') {
                 mainnetBtn.classList.add('active');
-                mainnetBtn.textContent = 'Mainnet (Active)';
-                sepoliaBtn.textContent = 'Switch to Sepolia';
+                sepoliaBtn.classList.add('inactive');
+                mainnetBtn.textContent = 'EthMainnet';
+                sepoliaBtn.textContent = 'Sepolia';
             } else {
                 sepoliaBtn.classList.add('active');
-                sepoliaBtn.textContent = 'Sepolia (Active)';
-                mainnetBtn.textContent = 'Switch to Mainnet';
+                mainnetBtn.classList.add('inactive');
+                sepoliaBtn.textContent = 'Sepolia';
+                mainnetBtn.textContent = 'EthMainnet';
             }
         }
     }

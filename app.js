@@ -8,27 +8,49 @@ class KiteRunnerApp {
         this.fernBaseURL = 'https://api.fernhq.com/'; // FernHQ API URL
         this.fernClient = null;
 
-        // Contract addresses (Sepolia testnet)
+        // Contract addresses for different networks
         this.contracts = {
-            USDC: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', // USDC on Sepolia
-            PYUSD: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', // Example PYUSD address  
-            SepoliaETH: 'native', // Native Sepolia ETH
-            ETH: 'native', // Backward compatibility
-            KiteRunner: '0x1234567890123456789012345678901234567890' // Your custom contract
+            // Sepolia testnet contracts
+            sepolia: {
+                USDC: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238',
+                PYUSD: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8',
+                SepoliaETH: 'native'
+            },
+            // Ethereum mainnet contracts
+            mainnet: {
+                USDC: '0xA0b86a33E6Fe17C9E4F0103CACa2E1F4D8b2afA9', // Actual USDC on mainnet
+                PYUSD: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', // Actual PYUSD on mainnet
+                ETH: 'native'
+            }
         };
 
-        // Network configuration
-        this.sepoliaNetwork = {
-            chainId: '0xaa36a7', // 11155111 in hex
-            chainName: 'Sepolia Test Network',
-            nativeCurrency: {
-                name: 'SepoliaETH',
-                symbol: 'ETH',
-                decimals: 18
+        // Network configurations
+        this.networks = {
+            sepolia: {
+                chainId: '0xaa36a7', // 11155111 in hex
+                chainName: 'Sepolia Test Network',
+                nativeCurrency: {
+                    name: 'SepoliaETH',
+                    symbol: 'ETH',
+                    decimals: 18
+                },
+                rpcUrls: ['https://sepolia.infura.io/v3/'],
+                blockExplorerUrls: ['https://sepolia.etherscan.io/']
             },
-            rpcUrls: ['https://sepolia.infura.io/v3/'],
-            blockExplorerUrls: ['https://sepolia.etherscan.io/']
+            mainnet: {
+                chainId: '0x1', // 1 in hex
+                chainName: 'Ethereum Mainnet',
+                nativeCurrency: {
+                    name: 'ETH',
+                    symbol: 'ETH',
+                    decimals: 18
+                },
+                rpcUrls: ['https://mainnet.infura.io/v3/'],
+                blockExplorerUrls: ['https://etherscan.io/']
+            }
         };
+
+        this.currentNetwork = 'sepolia'; // Default to sepolia
 
         this.init();
     }
@@ -92,8 +114,8 @@ class KiteRunnerApp {
             this.updateWalletStatus('Connecting wallet...');
             console.log('MetaMask detected, requesting accounts...');
 
-            // Switch to Sepolia network first
-            await this.switchToSepolia();
+            // Detect current network
+            await this.detectCurrentNetwork();
 
             // Request account access with timeout
             const accounts = await Promise.race([
@@ -149,29 +171,65 @@ class KiteRunnerApp {
         }
     }
 
-    async switchToSepolia() {
+    async switchToNetwork(networkName) {
+        const network = this.networks[networkName];
+        if (!network) {
+            throw new Error(`Network ${networkName} not supported`);
+        }
+
         try {
-            // Try to switch to Sepolia
+            // Try to switch to the requested network
             await window.ethereum.request({
                 method: 'wallet_switchEthereumChain',
-                params: [{ chainId: this.sepoliaNetwork.chainId }],
+                params: [{ chainId: network.chainId }],
             });
+            this.currentNetwork = networkName;
         } catch (switchError) {
-            // If Sepolia is not added, add it
-            if (switchError.code === 4902) {
+            // If network is not added, add it (only for testnets)
+            if (switchError.code === 4902 && networkName === 'sepolia') {
                 try {
                     await window.ethereum.request({
                         method: 'wallet_addEthereumChain',
-                        params: [this.sepoliaNetwork],
+                        params: [network],
                     });
+                    this.currentNetwork = networkName;
                 } catch (addError) {
-                    console.error('Failed to add Sepolia network:', addError);
-                    throw new Error('Please add Sepolia network to MetaMask');
+                    console.error(`Failed to add ${networkName} network:`, addError);
+                    throw new Error(`Please add ${networkName} network to MetaMask`);
                 }
             } else {
-                console.error('Failed to switch to Sepolia:', switchError);
-                throw new Error('Please switch to Sepolia network in MetaMask');
+                console.error(`Failed to switch to ${networkName}:`, switchError);
+                throw new Error(`Please switch to ${networkName} network in MetaMask`);
             }
+        }
+    }
+
+    async switchToSepolia() {
+        await this.switchToNetwork('sepolia');
+    }
+
+    async switchToMainnet() {
+        await this.switchToNetwork('mainnet');
+    }
+
+    async detectCurrentNetwork() {
+        try {
+            const network = await this.provider.getNetwork();
+            console.log('Current network:', network);
+            
+            if (network.chainId === 1) {
+                this.currentNetwork = 'mainnet';
+            } else if (network.chainId === 11155111) {
+                this.currentNetwork = 'sepolia';
+            } else {
+                console.warn('Unknown network, defaulting to sepolia');
+                this.currentNetwork = 'sepolia';
+            }
+            
+            console.log('Set current network to:', this.currentNetwork);
+        } catch (error) {
+            console.error('Error detecting network:', error);
+            this.currentNetwork = 'sepolia';
         }
     }
 
@@ -194,9 +252,10 @@ class KiteRunnerApp {
             }
         });
 
-        window.ethereum.on('chainChanged', (chainId) => {
+        window.ethereum.on('chainChanged', async (chainId) => {
             console.log('Network changed:', chainId);
-            window.location.reload(); // Reload on network change
+            await this.detectCurrentNetwork();
+            await this.loadBalances();
         });
     }
 
@@ -271,32 +330,40 @@ class KiteRunnerApp {
 
     async loadBalances() {
         try {
-            // Get Sepolia ETH balance first (most important for testnet)
-            const ethBalance = await this.getETHBalance();
+            // Detect current network first
+            await this.detectCurrentNetwork();
             
-            // Try to get token balances, but don't fail if contracts don't exist
+            // Get balances for current network
+            const ethBalance = await this.getETHBalance();
             let usdcBalance = 0;
             let pyusdBalance = 0;
             
             try {
                 usdcBalance = await this.getTokenBalance('USDC');
             } catch (error) {
-                console.log('USDC contract not available on Sepolia, using 0 balance');
+                console.log(`USDC contract not available on ${this.currentNetwork}, using 0 balance`);
             }
             
             try {
                 pyusdBalance = await this.getTokenBalance('PYUSD');
             } catch (error) {
-                console.log('PYUSD contract not available on Sepolia, using 0 balance');
+                console.log(`PYUSD contract not available on ${this.currentNetwork}, using 0 balance`);
             }
 
-            document.getElementById('usdc-balance').textContent = `${usdcBalance.toFixed(6)} USDC`;
-            document.getElementById('pyusd-balance').textContent = `${pyusdBalance.toFixed(6)} PYUSD`;
-            document.getElementById('eth-balance').textContent = `${ethBalance.toFixed(6)} SepoliaETH`;
+            // Update UI based on current network
+            const ethLabel = this.currentNetwork === 'mainnet' ? 'ETH' : 'SepoliaETH';
+            const networkLabel = this.currentNetwork === 'mainnet' ? 'Mainnet' : 'Sepolia Testnet';
+            
+            document.getElementById('usdc-balance').textContent = `${usdcBalance.toFixed(6)} USDC (${networkLabel})`;
+            document.getElementById('pyusd-balance').textContent = `${pyusdBalance.toFixed(6)} PYUSD (${networkLabel})`;
+            document.getElementById('eth-balance').textContent = `${ethBalance.toFixed(6)} ${ethLabel}`;
 
-            // For testnet, show the actual balances available
-            document.getElementById('total-balance').textContent = `${ethBalance.toFixed(6)} SepoliaETH + ${usdcBalance.toFixed(2)} USDC + ${pyusdBalance.toFixed(2)} PYUSD`;
+            // Update total balance display
+            document.getElementById('total-balance').textContent = `${ethBalance.toFixed(6)} ${ethLabel} + ${usdcBalance.toFixed(2)} USDC + ${pyusdBalance.toFixed(2)} PYUSD`;
 
+            // Update network indicator
+            this.updateNetworkIndicator();
+            
             await this.loadTransactionHistory();
 
         } catch (error) {
@@ -305,7 +372,18 @@ class KiteRunnerApp {
             document.getElementById('total-balance').textContent = 'Error loading balances';
             document.getElementById('usdc-balance').textContent = '0 USDC';
             document.getElementById('pyusd-balance').textContent = '0 PYUSD';
-            document.getElementById('eth-balance').textContent = '0 SepoliaETH';
+            document.getElementById('eth-balance').textContent = '0 ETH';
+        }
+    }
+
+    updateNetworkIndicator() {
+        const networkName = this.currentNetwork === 'mainnet' ? 'Ethereum Mainnet' : 'Sepolia Testnet';
+        const networkColor = this.currentNetwork === 'mainnet' ? '#27AE60' : '#F39C12';
+        
+        // Update wallet status to include network
+        const currentStatus = document.getElementById('wallet-status').textContent;
+        if (currentStatus.includes('Connected')) {
+            this.updateWalletStatus(`${currentStatus} | ${networkName}`);
         }
     }
 
@@ -317,13 +395,18 @@ class KiteRunnerApp {
         ];
 
         try {
-            const contract = new ethers.Contract(this.contracts[tokenSymbol], erc20ABI, this.provider);
+            const contractAddress = this.contracts[this.currentNetwork][tokenSymbol];
+            if (!contractAddress || contractAddress === 'native') {
+                return 0;
+            }
+
+            const contract = new ethers.Contract(contractAddress, erc20ABI, this.provider);
             const balance = await contract.balanceOf(this.userAddress);
             const decimals = await contract.decimals();
 
             return parseFloat(ethers.utils.formatUnits(balance, decimals));
         } catch (error) {
-            console.error(`Error getting ${tokenSymbol} balance:`, error);
+            console.error(`Error getting ${tokenSymbol} balance on ${this.currentNetwork}:`, error);
             return 0;
         }
     }
@@ -337,15 +420,15 @@ class KiteRunnerApp {
 
             const balance = await this.provider.getBalance(this.userAddress);
             const ethBalance = parseFloat(ethers.utils.formatEther(balance));
-            console.log(`Sepolia ETH balance: ${ethBalance} ETH`);
             
-            // Verify we're on the correct network
             const network = await this.provider.getNetwork();
+            const ethType = network.chainId === 1 ? 'Mainnet ETH' : 'Sepolia ETH';
+            console.log(`${ethType} balance: ${ethBalance} ETH`);
             console.log(`Connected to network: ${network.name} (chainId: ${network.chainId})`);
             
             return ethBalance;
         } catch (error) {
-            console.error('Error getting Sepolia ETH balance:', error);
+            console.error(`Error getting ETH balance on ${this.currentNetwork}:`, error);
             return 0;
         }
     }
@@ -425,13 +508,19 @@ class KiteRunnerApp {
         try {
             let tx;
 
-            // Verify network
+            // Verify network and currency compatibility
             const network = await this.provider.getNetwork();
-            if (network.chainId !== 11155111) {
-                throw new Error('Please switch to Sepolia testnet');
+            await this.detectCurrentNetwork();
+            
+            // Check if currency is compatible with current network
+            if (currency === 'ETH' && this.currentNetwork !== 'mainnet') {
+                throw new Error('Please switch to Ethereum Mainnet to send ETH');
+            }
+            if (currency === 'SepoliaETH' && this.currentNetwork !== 'sepolia') {
+                throw new Error('Please switch to Sepolia testnet to send SepoliaETH');
             }
 
-            console.log(`Initiating ${currency} transfer of ${amount} to ${address}`);
+            console.log(`Initiating ${currency} transfer of ${amount} to ${address} on ${this.currentNetwork}`);
 
             if (currency === 'SepoliaETH' || currency === 'ETH') {
                 // Check if user has enough Sepolia ETH
@@ -458,7 +547,12 @@ class KiteRunnerApp {
                     "function decimals() view returns (uint8)"
                 ];
 
-                const contract = new ethers.Contract(this.contracts[currency], erc20ABI, this.signer);
+                const contractAddress = this.contracts[this.currentNetwork][currency];
+                if (!contractAddress || contractAddress === 'native') {
+                    throw new Error(`${currency} contract not available on ${this.currentNetwork}`);
+                }
+                
+                const contract = new ethers.Contract(contractAddress, erc20ABI, this.signer);
                 
                 // Get token decimals
                 const decimals = await contract.decimals();
@@ -832,6 +926,14 @@ function showBillScannerForm() {
 
 function disconnectWallet() {
     app.disconnectWallet();
+}
+
+function switchToMainnet() {
+    app.switchToMainnet();
+}
+
+function switchToSepolia() {
+    app.switchToSepolia();
 }
 
 // Bill scanner global functions

@@ -67,10 +67,14 @@
                         <h3>Total Balance</h3>
                         <div id="total-balance" class="balance-amount">$0.00</div>
                         <div class="balance-breakdown">
-                            <div>USDC (Testnet): <span id="usdc-balance">0 USDC</span></div>
-                            <div>PYUSD (Testnet): <span id="pyusd-balance">0 PYUSD</span></div>
-                            <div>Sepolia ETH: <span id="eth-balance">0 SepoliaETH</span></div>
+                            <div><span id="usdc-balance">0 USDC</span></div>
+                            <div><span id="pyusd-balance">0 PYUSD</span></div>
+                            <div><span id="eth-balance">0 ETH</span></div>
                         </div></div>
+                        <div class="network-controls">
+                            <button class="network-btn" onclick="switchToMainnet()">Switch to Mainnet</button>
+                            <button class="network-btn" onclick="switchToSepolia()">Switch to Sepolia</button>
+                        </div>
                         <button class="disconnect-btn" onclick="disconnectWallet()">Disconnect Wallet</button>
                     </div>
                     <div class="quick-actions">
@@ -105,9 +109,10 @@
                     <div class="form-group">
                         <label for="currency">Currency</label>
                         <select id="currency" required>
-                            <option value="SepoliaETH">Sepolia ETH (Testnet)</option>
-                            <option value="USDC">USDC (Sepolia Testnet)</option>
-                            <option value="PYUSD">PYUSD (Sepolia Testnet)</option>
+                            <option value="ETH">ETH (Ethereum Mainnet)</option>
+                            <option value="SepoliaETH">SepoliaETH (Sepolia Testnet)</option>
+                            <option value="USDC">USDC</option>
+                            <option value="PYUSD">PYUSD</option>
                         </select>
                     </div>
                     <div class="form-group">

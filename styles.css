@@ -442,6 +442,28 @@ footer {
     background-color: #2c7a7b;
 }
 
+.network-controls {
+    display: flex;
+    gap: 10px;
+    margin: 15px 0;
+    justify-content: center;
+}
+
+.network-btn {
+    padding: 8px 16px;
+    background-color: #38b2ac;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    font-size: 0.8rem;
+}
+
+.network-btn:hover {
+    background-color: #2c7a7b;
+}
+
 .disconnect-btn {
     margin-top: 20px;
     padding: 10px 20px;

@@ -1,4 +1,3 @@
-
 // KiteRunner Application - Blockchain & Fern Integration
 class KiteRunnerApp {
     constructor() {
@@ -8,7 +7,7 @@ class KiteRunnerApp {
         this.fernAPIKey = null; // Will be loaded from environment
         this.fernBaseURL = 'https://api.fernhq.com/'; // FernHQ API URL
         this.fernClient = null;
-        
+
         // Contract addresses (Sepolia testnet)
         this.contracts = {
             USDC: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', // USDC on Sepolia
@@ -17,7 +16,7 @@ class KiteRunnerApp {
             ETH: 'native', // Backward compatibility
             KiteRunner: '0x1234567890123456789012345678901234567890' // Your custom contract
         };
-        
+
         // Network configuration
         this.sepoliaNetwork = {
             chainId: '0xaa36a7', // 11155111 in hex
@@ -30,7 +29,7 @@ class KiteRunnerApp {
             rpcUrls: ['https://sepolia.infura.io/v3/'],
             blockExplorerUrls: ['https://sepolia.etherscan.io/']
         };
-        
+
         this.init();
     }
 
@@ -39,7 +38,7 @@ class KiteRunnerApp {
         this.setupEventListeners();
         await this.checkWalletConnection();
         this.loadFernAPIKey();
-        
+
         // Initialize Fern client if API key is available
         if (this.fernAPIKey) {
             this.fernClient = new FernAPIClient(this.fernAPIKey, this.fernBaseURL);
@@ -71,7 +70,7 @@ class KiteRunnerApp {
         document.querySelectorAll('main section').forEach(section => {
             section.classList.add('hidden');
         });
-        
+
         // Show target section
         const targetSection = document.getElementById(sectionId);
         if (targetSection) {
@@ -82,7 +81,7 @@ class KiteRunnerApp {
     async connectWallet() {
         try {
             console.log('Starting wallet connection...');
-            
+
             // Check if MetaMask is installed
             if (typeof window.ethereum === 'undefined') {
                 this.updateWalletStatus('MetaMask not detected');
@@ -92,7 +91,7 @@ class KiteRunnerApp {
 
             this.updateWalletStatus('Connecting wallet...');
             console.log('MetaMask detected, requesting accounts...');
-            
+
             // Switch to Sepolia network first
             await this.switchToSepolia();
 
@@ -103,36 +102,36 @@ class KiteRunnerApp {
                     setTimeout(() => reject(new Error('Connection timeout')), 30000)
                 )
             ]);
-            
+
             console.log('Accounts received:', accounts);
-            
+
             if (!accounts || accounts.length === 0) {
                 throw new Error('No accounts returned from wallet');
             }
-            
+
             // Initialize ethers provider
             this.provider = new ethers.providers.Web3Provider(window.ethereum);
             this.signer = this.provider.getSigner();
             this.userAddress = accounts[0];
-            
+
             console.log('Provider initialized, user address:', this.userAddress);
-            
+
             // Set up event listeners
             this.setupWalletEventListeners();
-            
+
             this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
-            
+
             // Load balances and show dashboard
             await this.loadBalances();
             this.showSection('dashboard');
-            
+
             console.log('Wallet connection successful');
-            
+
         } catch (error) {
             console.error('Wallet connection error:', error);
-            
+
             let errorMessage = 'Connection failed';
-            
+
             if (error.code === 4001) {
                 errorMessage = 'Connection rejected by user';
             } else if (error.code === -32002) {
@@ -144,7 +143,7 @@ class KiteRunnerApp {
             } else {
                 errorMessage = `Connection failed: ${error.message}`;
             }
-            
+
             this.updateWalletStatus(errorMessage);
             alert(errorMessage);
         }
@@ -207,21 +206,21 @@ class KiteRunnerApp {
             window.ethereum.removeAllListeners('accountsChanged');
             window.ethereum.removeAllListeners('chainChanged');
         }
-        
+
         // Reset wallet state
         this.provider = null;
         this.signer = null;
         this.userAddress = null;
-        
+
         // Update UI
         this.updateWalletStatus('Wallet disconnected');
-        
+
         // Clear any cached data
         this.clearDashboardData();
-        
+
         // Return to home page
         this.showSection('home');
-        
+
         console.log('Wallet disconnected successfully');
     }
 
@@ -231,7 +230,7 @@ class KiteRunnerApp {
         document.getElementById('usdc-balance').textContent = '$0.00';
         document.getElementById('pyusd-balance').textContent = '$0.00';
         document.getElementById('eth-balance').textContent = '0.0000 SepoliaETH';
-        
+
         // Clear transaction list
         const transactionList = document.getElementById('transaction-list');
         if (transactionList) {
@@ -247,7 +246,7 @@ class KiteRunnerApp {
                     this.provider = new ethers.providers.Web3Provider(window.ethereum);
                     this.signer = this.provider.getSigner();
                     this.userAddress = accounts[0];
-                    
+
                     this.setupWalletEventListeners();
                     this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
                     await this.loadBalances();
@@ -275,17 +274,17 @@ class KiteRunnerApp {
             const usdcBalance = await this.getTokenBalance('USDC');
             const pyusdBalance = await this.getTokenBalance('PYUSD');
             const ethBalance = await this.getETHBalance();
-            
+
             document.getElementById('usdc-balance').textContent = `$${usdcBalance.toFixed(2)}`;
             document.getElementById('pyusd-balance').textContent = `$${pyusdBalance.toFixed(2)}`;
             document.getElementById('eth-balance').textContent = `${ethBalance.toFixed(4)} SepoliaETH`;
-            
+
             // For total balance, we'll use testnet values (no real USD conversion needed)
             const ethUSDValue = ethBalance * 0; // Testnet ETH has no USD value
             document.getElementById('total-balance').textContent = `$${(usdcBalance + pyusdBalance).toFixed(2)} + ${ethBalance.toFixed(4)} SepoliaETH`;
-            
+
             await this.loadTransactionHistory();
-            
+
         } catch (error) {
             console.error('Error loading balances:', error);
         }
@@ -297,12 +296,12 @@ class KiteRunnerApp {
             "function balanceOf(address owner) view returns (uint256)",
             "function decimals() view returns (uint8)"
         ];
-        
+
         try {
             const contract = new ethers.Contract(this.contracts[tokenSymbol], erc20ABI, this.provider);
             const balance = await contract.balanceOf(this.userAddress);
             const decimals = await contract.decimals();
-            
+
             return parseFloat(ethers.utils.formatUnits(balance, decimals));
         } catch (error) {
             console.error(`Error getting ${tokenSymbol} balance:`, error);
@@ -388,7 +387,7 @@ class KiteRunnerApp {
     async sendViaBlockchain(address, amount, currency) {
         try {
             let tx;
-            
+
             if (currency === 'SepoliaETH' || currency === 'ETH') {
                 // Handle native Sepolia ETH transfer
                 const transferAmount = ethers.utils.parseEther(amount.toString());
@@ -401,14 +400,14 @@ class KiteRunnerApp {
                 const erc20ABI = [
                     "function transfer(address to, uint256 amount) returns (bool)"
                 ];
-                
+
                 const contract = new ethers.Contract(this.contracts[currency], erc20ABI, this.signer);
                 const decimals = currency === 'USDC' ? 6 : 18; // USDC has 6 decimals, PYUSD has 18
                 const transferAmount = ethers.utils.parseUnits(amount.toString(), decimals);
-                
+
                 tx = await contract.transfer(address, transferAmount);
             }
-            
+
             await tx.wait();
 
             alert('Blockchain transfer successful!');
@@ -469,7 +468,7 @@ class KiteRunnerApp {
         try {
             const response = await fetch(`/api/transactions/${this.userAddress}`);
             let transactions = [];
-            
+
             if (response.ok) {
                 transactions = await response.json();
             } else {
@@ -478,7 +477,7 @@ class KiteRunnerApp {
             }
 
             const transactionList = document.getElementById('transaction-list');
-            
+
             if (transactions.length === 0) {
                 transactionList.innerHTML = '<p>No transactions yet</p>';
                 return;
@@ -531,16 +530,16 @@ class KiteRunnerApp {
     showMobileLogin() {
         const modal = document.getElementById('mobile-login-modal');
         const qrContainer = document.getElementById('qr-code-container');
-        
+
         // Generate connection URI
         const connectURI = this.generateWalletConnectURI();
         const qrCodeUrl = this.generateQRCode(connectURI);
-        
+
         // Display QR code
         qrContainer.innerHTML = `<img src="${qrCodeUrl}" alt="QR Code for Mobile Wallet Connection" />`;
-        
+
         modal.classList.remove('hidden');
-        
+
         // Start polling for mobile connection
         this.pollForMobileConnection();
     }
@@ -555,15 +554,15 @@ class KiteRunnerApp {
         this.stopPollingMobile = false;
         let attempts = 0;
         const maxAttempts = 60; // 1 minute timeout
-        
+
         const pollInterval = setInterval(async () => {
             attempts++;
-            
+
             if (this.stopPollingMobile || attempts > maxAttempts) {
                 clearInterval(pollInterval);
                 return;
             }
-            
+
             // Check if wallet got connected
             if (typeof window.ethereum !== 'undefined') {
                 try {
@@ -604,7 +603,7 @@ class KiteRunnerApp {
 
             const response = await fetch(`/api/bill-requests/${userPhone}`);
             let pendingRequests = [];
-            
+
             if (response.ok) {
                 pendingRequests = await response.json();
             } else {
@@ -626,7 +625,7 @@ class KiteRunnerApp {
 
     displayPendingRequests(requests) {
         const requestsList = document.getElementById('requests-list');
-        
+
         if (requests.length === 0) {
             requestsList.innerHTML = '<p>No pending requests</p>';
             return;
@@ -656,7 +655,7 @@ class KiteRunnerApp {
         try {
             const requests = JSON.parse(localStorage.getItem('billPaymentRequests') || '[]');
             const request = requests.find(req => req.id === requestId);
-            
+
             if (!request) {
                 alert('Request not found');
                 return;
@@ -669,14 +668,14 @@ class KiteRunnerApp {
             // Update request status
             request.status = 'paid';
             request.paidAt = new Date().toISOString();
-            
+
             const index = requests.findIndex(req => req.id === requestId);
             requests[index] = request;
             localStorage.setItem('billPaymentRequests', JSON.stringify(requests));
 
             // Record transaction
             this.recordTransaction('bill_payment', request.amount, 'USDC', request.requesterPhone);
-            
+
             alert('Bill payment successful!');
             this.loadPendingBillRequests();
             await this.loadBalances();
@@ -690,7 +689,7 @@ class KiteRunnerApp {
     rejectBillRequest(requestId) {
         const requests = JSON.parse(localStorage.getItem('billPaymentRequests') || '[]');
         const index = requests.findIndex(req => req.id === requestId);
-        
+
         if (index !== -1) {
             requests[index].status = 'rejected';
             localStorage.setItem('billPaymentRequests', JSON.stringify(requests));
@@ -699,9 +698,29 @@ class KiteRunnerApp {
     }
 }
 
-// Global functions for HTML onclick events
+// Global functions for UI interaction
 function connectWallet() {
     app.connectWallet();
+}
+
+function goToLandingPage() {
+    // Hide all sections
+    const sections = ['dashboard', 'transfer', 'bill-scanner'];
+    sections.forEach(section => {
+        const element = document.getElementById(section);
+        if (element) {
+            element.classList.add('hidden');
+        }
+    });
+
+    // Show the home/hero section
+    const homeSection = document.getElementById('home');
+    if (homeSection) {
+        homeSection.classList.remove('hidden');
+    }
+
+    // Scroll to top
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function showMobileLogin() {
@@ -740,7 +759,7 @@ async function startBillScanning() {
         if (!billScanner) {
             billScanner = new BillScanner();
         }
-        
+
         await billScanner.initializeCamera();
         document.getElementById('start-camera').disabled = true;
         document.getElementById('capture-bill').disabled = false;
@@ -798,7 +817,7 @@ function displayBillInfo(billInfo) {
     document.getElementById('scan-confidence').textContent = `${billInfo.confidence}%`;
 
     document.getElementById('bill-info').classList.remove('hidden');
-    
+
     if (billInfo.amount && billInfo.confidence > 50) {
         document.getElementById('family-member-section').classList.remove('hidden');
     }
@@ -823,7 +842,7 @@ async function sendBillPaymentRequest() {
         await billScanner.notifyFamilyMember(paymentRequest);
 
         alert('Payment request sent successfully!');
-        
+
         // Reset form
         document.getElementById('family-phone').value = '';
         document.getElementById('bill-info').classList.add('hidden');
@@ -856,7 +875,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }, 500);
         }
     };
-    
+
     // Try immediate initialization, then fallback
     setTimeout(initApp, 100);
 });

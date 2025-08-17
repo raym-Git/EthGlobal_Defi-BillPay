@@ -114,9 +114,6 @@ class KiteRunnerApp {
             this.updateWalletStatus('Connecting wallet...');
             console.log('MetaMask detected, requesting accounts...');
 
-            // Detect current network
-            await this.detectCurrentNetwork();
-
             // Request account access with timeout
             const accounts = await Promise.race([
                 window.ethereum.request({ method: 'eth_requestAccounts' }),
@@ -137,6 +134,9 @@ class KiteRunnerApp {
             this.userAddress = accounts[0];
 
             console.log('Provider initialized, user address:', this.userAddress);
+
+            // Detect current network after provider is ready
+            await this.detectCurrentNetwork();
 
             // Set up event listeners
             this.setupWalletEventListeners();
@@ -235,15 +235,27 @@ class KiteRunnerApp {
 
     async detectCurrentNetwork() {
         try {
-            const network = await this.provider.getNetwork();
-            console.log('Current network:', network);
+            // Use ethereum directly if provider is not ready
+            let chainId;
+            if (this.provider) {
+                const network = await this.provider.getNetwork();
+                chainId = network.chainId;
+                console.log('Current network via provider:', network);
+            } else if (window.ethereum) {
+                chainId = parseInt(await window.ethereum.request({ method: 'eth_chainId' }), 16);
+                console.log('Current network via ethereum:', chainId);
+            } else {
+                console.warn('No ethereum provider available');
+                this.currentNetwork = 'sepolia';
+                return;
+            }
             
-            if (network.chainId === 1) {
+            if (chainId === 1) {
                 this.currentNetwork = 'mainnet';
-            } else if (network.chainId === 11155111) {
+            } else if (chainId === 11155111) {
                 this.currentNetwork = 'sepolia';
             } else {
-                console.warn('Unknown network, defaulting to sepolia');
+                console.warn(`Unknown network chainId: ${chainId}, defaulting to sepolia`);
                 this.currentNetwork = 'sepolia';
             }
             
@@ -327,6 +339,9 @@ class KiteRunnerApp {
                     this.signer = this.provider.getSigner();
                     this.userAddress = accounts[0];
 
+                    // Detect network after provider is ready
+                    await this.detectCurrentNetwork();
+
                     this.setupWalletEventListeners();
                     this.updateWalletStatus(`Connected: ${this.userAddress.substring(0, 6)}...${this.userAddress.substring(38)}`);
                     await this.loadBalances();
@@ -351,13 +366,22 @@ class KiteRunnerApp {
 
     async loadBalances() {
         try {
+            if (!this.provider || !this.userAddress) {
+                console.log('Provider or user address not available for balance loading');
+                return;
+            }
+
             // Detect current network first
             await this.detectCurrentNetwork();
+            
+            console.log(`Loading balances for network: ${this.currentNetwork}`);
             
             // Get balances for current network
             const ethBalance = await this.getETHBalance();
             const ethLabel = this.currentNetwork === 'mainnet' ? 'ETH' : 'SepoliaETH';
             const networkLabel = this.currentNetwork === 'mainnet' ? 'Mainnet' : 'Sepolia Testnet';
+            
+            console.log(`${ethLabel} balance: ${ethBalance}`);
             
             // Always show ETH balance
             document.getElementById('eth-balance').textContent = `${ethBalance.toFixed(6)} ${ethLabel}`;
@@ -370,13 +394,13 @@ class KiteRunnerApp {
                 try {
                     usdcBalance = await this.getTokenBalance('USDC');
                 } catch (error) {
-                    console.log(`USDC contract error on ${this.currentNetwork}`);
+                    console.log(`USDC contract error on ${this.currentNetwork}:`, error.message);
                 }
                 
                 try {
                     pyusdBalance = await this.getTokenBalance('PYUSD');
                 } catch (error) {
-                    console.log(`PYUSD contract error on ${this.currentNetwork}`);
+                    console.log(`PYUSD contract error on ${this.currentNetwork}:`, error.message);
                 }
 
                 // Show all balances on mainnet
@@ -529,10 +553,14 @@ class KiteRunnerApp {
             const balance = await this.provider.getBalance(this.userAddress);
             const ethBalance = parseFloat(ethers.utils.formatEther(balance));
             
-            const network = await this.provider.getNetwork();
-            const ethType = network.chainId === 1 ? 'Mainnet ETH' : 'Sepolia ETH';
-            console.log(`${ethType} balance: ${ethBalance} ETH`);
-            console.log(`Connected to network: ${network.name} (chainId: ${network.chainId})`);
+            try {
+                const network = await this.provider.getNetwork();
+                const ethType = network.chainId === 1 ? 'Mainnet ETH' : 'Sepolia ETH';
+                console.log(`${ethType} balance: ${ethBalance} ETH`);
+                console.log(`Connected to network: ${network.name} (chainId: ${network.chainId})`);
+            } catch (networkError) {
+                console.log(`Current network (${this.currentNetwork}) ETH balance: ${ethBalance} ETH`);
+            }
             
             return ethBalance;
         } catch (error) {

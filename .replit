@@ -33,7 +33,16 @@ mode = "parallel"
 task = "shell.exec"
 args = "node api.js"
 
+[[workflows.workflow]]
+name = "Full Stack App"
+author = 22831541
+mode = "parallel"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "node api.js"
+
 [deployment]
 deploymentTarget = "static"
 publicDir = "./"
-run = ["sh", "-c", "echo 'Static site deployment'"]
+run = ["sh", "-c", "node api.js"]

@@ -1,7 +1,8 @@
-
 const DatabaseManager = require('./database.js');
 const express = require('express');
 const cors = require('cors');
+const fs = require('fs');
+const path = require('path');
 
 class APIServer {
     constructor() {
@@ -118,12 +119,42 @@ class APIServer {
                 res.status(500).json({ error: 'Failed to get balances' });
             }
         });
+
+        // Serve source code for viewing (for Fern mentors)
+        this.app.get('/source/:filename', (req, res) => {
+            const filename = req.params.filename;
+            // Be cautious about which files are exposed. Only expose necessary files.
+            const allowedFiles = ['app.js', 'fern-integration.js', 'index.html', 'package.json', 'database.js'];
+
+            if (!allowedFiles.includes(filename)) {
+                return res.status(404).send('File not found or access denied');
+            }
+
+            try {
+                // Construct the full path to the file relative to the current directory
+                const filePath = path.join(__dirname, filename);
+                const content = fs.readFileSync(filePath, 'utf8');
+
+                // Set content type based on file extension for better browser rendering
+                let contentType = 'text/plain';
+                if (filename.endsWith('.js')) contentType = 'application/javascript';
+                if (filename.endsWith('.html')) contentType = 'text/html';
+                if (filename.endsWith('.json')) contentType = 'application/json';
+                if (filename.endsWith('.css')) contentType = 'text/css';
+
+                res.set('Content-Type', contentType);
+                res.send(content);
+            } catch (error) {
+                console.error(`Error serving file ${filename}:`, error);
+                res.status(404).send('File not found');
+            }
+        });
     }
 
     async start(port = 5000) {
         try {
             await this.db.initializeTables();
-            
+
             this.app.listen(port, '0.0.0.0', () => {
                 console.log(`KiteRunner API server running on port ${port}`);
             });

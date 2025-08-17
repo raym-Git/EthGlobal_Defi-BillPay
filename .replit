@@ -27,7 +27,7 @@ args = "node api.js"
 [[workflows.workflow]]
 name = "Start API Server"
 author = 22831541
-mode = "sequential"
+mode = "parallel"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"

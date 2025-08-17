@@ -9,12 +9,25 @@ class KiteRunnerApp {
         this.fernBaseURL = 'https://api.fernhq.com/'; // FernHQ API URL
         this.fernClient = null;
         
-        // Contract addresses (replace with actual deployed contract addresses)
+        // Contract addresses (Sepolia testnet)
         this.contracts = {
-            USDC: '0xA0b86a33E6417c2aE2FcF58A6F6aaF5b4e5b8a5f', // Example USDC address
-            PYUSD: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', // Example PYUSD address
-            ETH: 'native', // Native ETH
+            USDC: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', // USDC on Sepolia
+            PYUSD: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', // Example PYUSD address  
+            ETH: 'native', // Native Sepolia ETH
             KiteRunner: '0x1234567890123456789012345678901234567890' // Your custom contract
+        };
+        
+        // Network configuration
+        this.sepoliaNetwork = {
+            chainId: '0xaa36a7', // 11155111 in hex
+            chainName: 'Sepolia Test Network',
+            nativeCurrency: {
+                name: 'SepoliaETH',
+                symbol: 'ETH',
+                decimals: 18
+            },
+            rpcUrls: ['https://sepolia.infura.io/v3/'],
+            blockExplorerUrls: ['https://sepolia.etherscan.io/']
         };
         
         this.init();
@@ -78,6 +91,9 @@ class KiteRunnerApp {
 
             this.updateWalletStatus('Connecting wallet...');
             console.log('MetaMask detected, requesting accounts...');
+            
+            // Switch to Sepolia network first
+            await this.switchToSepolia();
 
             // Request account access with timeout
             const accounts = await Promise.race([
@@ -130,6 +146,32 @@ class KiteRunnerApp {
             
             this.updateWalletStatus(errorMessage);
             alert(errorMessage);
+        }
+    }
+
+    async switchToSepolia() {
+        try {
+            // Try to switch to Sepolia
+            await window.ethereum.request({
+                method: 'wallet_switchEthereumChain',
+                params: [{ chainId: this.sepoliaNetwork.chainId }],
+            });
+        } catch (switchError) {
+            // If Sepolia is not added, add it
+            if (switchError.code === 4902) {
+                try {
+                    await window.ethereum.request({
+                        method: 'wallet_addEthereumChain',
+                        params: [this.sepoliaNetwork],
+                    });
+                } catch (addError) {
+                    console.error('Failed to add Sepolia network:', addError);
+                    throw new Error('Please add Sepolia network to MetaMask');
+                }
+            } else {
+                console.error('Failed to switch to Sepolia:', switchError);
+                throw new Error('Please switch to Sepolia network in MetaMask');
+            }
         }
     }
 
@@ -187,7 +229,7 @@ class KiteRunnerApp {
         document.getElementById('total-balance').textContent = '$0.00';
         document.getElementById('usdc-balance').textContent = '$0.00';
         document.getElementById('pyusd-balance').textContent = '$0.00';
-        document.getElementById('eth-balance').textContent = '0.0000 ETH';
+        document.getElementById('eth-balance').textContent = '0.0000 SepoliaETH';
         
         // Clear transaction list
         const transactionList = document.getElementById('transaction-list');
@@ -235,11 +277,11 @@ class KiteRunnerApp {
             
             document.getElementById('usdc-balance').textContent = `$${usdcBalance.toFixed(2)}`;
             document.getElementById('pyusd-balance').textContent = `$${pyusdBalance.toFixed(2)}`;
-            document.getElementById('eth-balance').textContent = `${ethBalance.toFixed(4)} ETH`;
+            document.getElementById('eth-balance').textContent = `${ethBalance.toFixed(4)} SepoliaETH`;
             
-            // For total balance, we'll need ETH price conversion (simplified estimate)
-            const ethUSDValue = ethBalance * 2000; // Rough ETH price estimate
-            document.getElementById('total-balance').textContent = `$${(usdcBalance + pyusdBalance + ethUSDValue).toFixed(2)}`;
+            // For total balance, we'll use testnet values (no real USD conversion needed)
+            const ethUSDValue = ethBalance * 0; // Testnet ETH has no USD value
+            document.getElementById('total-balance').textContent = `$${(usdcBalance + pyusdBalance).toFixed(2)} + ${ethBalance.toFixed(4)} SepoliaETH`;
             
             await this.loadTransactionHistory();
             
@@ -270,9 +312,11 @@ class KiteRunnerApp {
     async getETHBalance() {
         try {
             const balance = await this.provider.getBalance(this.userAddress);
-            return parseFloat(ethers.utils.formatEther(balance));
+            const ethBalance = parseFloat(ethers.utils.formatEther(balance));
+            console.log(`Sepolia ETH balance: ${ethBalance}`);
+            return ethBalance;
         } catch (error) {
-            console.error('Error getting ETH balance:', error);
+            console.error('Error getting Sepolia ETH balance:', error);
             return 0;
         }
     }

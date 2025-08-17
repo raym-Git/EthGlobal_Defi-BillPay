@@ -1,4 +1,5 @@
 run = "python -m http.server 5000"
+modules = ["postgresql-16"]
 [nix]
 channel = "stable-25_05"
 
@@ -21,7 +22,7 @@ mode = "sequential"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "echo \"Static website ready! Use Deployments to make it live.\""
+args = "node api.js"
 
 [deployment]
 deploymentTarget = "static"

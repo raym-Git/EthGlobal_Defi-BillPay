@@ -421,47 +421,84 @@ class KiteRunnerApp {
         }
     }
 
-    recordTransaction(type, amount, currency, recipient) {
-        const transactions = JSON.parse(localStorage.getItem('transactions') || '[]');
-        transactions.unshift({
-            id: Date.now(),
-            type: type,
-            amount: amount,
-            currency: currency,
-            recipient: recipient,
-            timestamp: new Date().toISOString(),
-            status: 'completed'
-        });
-        
-        // Keep only last 50 transactions
-        if (transactions.length > 50) {
-            transactions.splice(50);
+    async recordTransaction(type, amount, currency, recipient, txHash = null) {
+        try {
+            const transactionData = {
+                txHash: txHash,
+                fromAddress: this.userAddress,
+                toAddress: this.isPhoneNumber(recipient) ? null : recipient,
+                toPhone: this.isPhoneNumber(recipient) ? recipient : null,
+                amount: amount,
+                currency: currency,
+                transactionType: type,
+                purpose: 'transfer',
+                status: 'completed'
+            };
+
+            const response = await fetch('/api/transactions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(transactionData)
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to record transaction');
+            }
+
+            return await response.json();
+        } catch (error) {
+            console.error('Error recording transaction:', error);
+            // Fallback to localStorage if API fails
+            const transactions = JSON.parse(localStorage.getItem('transactions') || '[]');
+            transactions.unshift({
+                id: Date.now(),
+                type: type,
+                amount: amount,
+                currency: currency,
+                recipient: recipient,
+                timestamp: new Date().toISOString(),
+                status: 'completed'
+            });
+            localStorage.setItem('transactions', JSON.stringify(transactions));
         }
-        
-        localStorage.setItem('transactions', JSON.stringify(transactions));
     }
 
     async loadTransactionHistory() {
-        const transactions = JSON.parse(localStorage.getItem('transactions') || '[]');
-        const transactionList = document.getElementById('transaction-list');
-        
-        if (transactions.length === 0) {
-            transactionList.innerHTML = '<p>No transactions yet</p>';
-            return;
-        }
+        try {
+            const response = await fetch(`/api/transactions/${this.userAddress}`);
+            let transactions = [];
+            
+            if (response.ok) {
+                transactions = await response.json();
+            } else {
+                // Fallback to localStorage
+                transactions = JSON.parse(localStorage.getItem('transactions') || '[]');
+            }
 
-        transactionList.innerHTML = transactions.slice(0, 10).map(tx => `
-            <div class="transaction-item">
-                <div class="transaction-info">
-                    <span class="transaction-type">${tx.type.replace('_', ' ').toUpperCase()}</span>
-                    <span class="transaction-amount">-$${tx.amount} ${tx.currency}</span>
+            const transactionList = document.getElementById('transaction-list');
+            
+            if (transactions.length === 0) {
+                transactionList.innerHTML = '<p>No transactions yet</p>';
+                return;
+            }
+
+            transactionList.innerHTML = transactions.slice(0, 10).map(tx => `
+                <div class="transaction-item">
+                    <div class="transaction-info">
+                        <span class="transaction-type">${(tx.transaction_type || tx.type || '').replace('_', ' ').toUpperCase()}</span>
+                        <span class="transaction-amount">-$${tx.amount} ${tx.currency}</span>
+                    </div>
+                    <div class="transaction-details">
+                        <span class="transaction-recipient">${this.formatRecipient(tx.to_phone || tx.to_address || tx.recipient)}</span>
+                        <span class="transaction-date">${new Date(tx.created_at || tx.timestamp).toLocaleDateString()}</span>
+                    </div>
                 </div>
-                <div class="transaction-details">
-                    <span class="transaction-recipient">${this.formatRecipient(tx.recipient)}</span>
-                    <span class="transaction-date">${new Date(tx.timestamp).toLocaleDateString()}</span>
-                </div>
-            </div>
-        `).join('');
+            `).join('');
+        } catch (error) {
+            console.error('Error loading transaction history:', error);
+        }
     }
 
     formatRecipient(recipient) {
@@ -561,15 +598,25 @@ class KiteRunnerApp {
     }
 
     async loadPendingBillRequests() {
-        if (!this.billScanner) {
-            this.billScanner = new BillScanner();
+        try {
+            const userPhone = this.getUserPhone();
+            if (!userPhone) return;
+
+            const response = await fetch(`/api/bill-requests/${userPhone}`);
+            let pendingRequests = [];
+            
+            if (response.ok) {
+                pendingRequests = await response.json();
+            } else {
+                // Fallback to localStorage
+                const allRequests = JSON.parse(localStorage.getItem('billPaymentRequests') || '[]');
+                pendingRequests = allRequests.filter(req => req.payerPhone === userPhone && req.status === 'pending');
+            }
+
+            this.displayPendingRequests(pendingRequests);
+        } catch (error) {
+            console.error('Error loading pending bill requests:', error);
         }
-
-        const userPhone = this.getUserPhone();
-        if (!userPhone) return;
-
-        const pendingRequests = this.billScanner.getPendingRequests(userPhone);
-        this.displayPendingRequests(pendingRequests);
     }
 
     getUserPhone() {

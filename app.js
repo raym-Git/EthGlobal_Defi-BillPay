@@ -13,6 +13,7 @@ class KiteRunnerApp {
         this.contracts = {
             USDC: '0xA0b86a33E6417c2aE2FcF58A6F6aaF5b4e5b8a5f', // Example USDC address
             PYUSD: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', // Example PYUSD address
+            ETH: 'native', // Native ETH
             KiteRunner: '0x1234567890123456789012345678901234567890' // Your custom contract
         };
         
@@ -186,6 +187,7 @@ class KiteRunnerApp {
         document.getElementById('total-balance').textContent = '$0.00';
         document.getElementById('usdc-balance').textContent = '$0.00';
         document.getElementById('pyusd-balance').textContent = '$0.00';
+        document.getElementById('eth-balance').textContent = '0.0000 ETH';
         
         // Clear transaction list
         const transactionList = document.getElementById('transaction-list');
@@ -229,10 +231,15 @@ class KiteRunnerApp {
         try {
             const usdcBalance = await this.getTokenBalance('USDC');
             const pyusdBalance = await this.getTokenBalance('PYUSD');
+            const ethBalance = await this.getETHBalance();
             
             document.getElementById('usdc-balance').textContent = `$${usdcBalance.toFixed(2)}`;
             document.getElementById('pyusd-balance').textContent = `$${pyusdBalance.toFixed(2)}`;
-            document.getElementById('total-balance').textContent = `$${(usdcBalance + pyusdBalance).toFixed(2)}`;
+            document.getElementById('eth-balance').textContent = `${ethBalance.toFixed(4)} ETH`;
+            
+            // For total balance, we'll need ETH price conversion (simplified estimate)
+            const ethUSDValue = ethBalance * 2000; // Rough ETH price estimate
+            document.getElementById('total-balance').textContent = `$${(usdcBalance + pyusdBalance + ethUSDValue).toFixed(2)}`;
             
             await this.loadTransactionHistory();
             
@@ -256,6 +263,16 @@ class KiteRunnerApp {
             return parseFloat(ethers.utils.formatUnits(balance, decimals));
         } catch (error) {
             console.error(`Error getting ${tokenSymbol} balance:`, error);
+            return 0;
+        }
+    }
+
+    async getETHBalance() {
+        try {
+            const balance = await this.provider.getBalance(this.userAddress);
+            return parseFloat(ethers.utils.formatEther(balance));
+        } catch (error) {
+            console.error('Error getting ETH balance:', error);
             return 0;
         }
     }
@@ -324,16 +341,29 @@ class KiteRunnerApp {
     }
 
     async sendViaBlockchain(address, amount, currency) {
-        const erc20ABI = [
-            "function transfer(address to, uint256 amount) returns (bool)"
-        ];
-
         try {
-            const contract = new ethers.Contract(this.contracts[currency], erc20ABI, this.signer);
-            const decimals = currency === 'USDC' ? 6 : 18; // USDC has 6 decimals, PYUSD has 18
-            const transferAmount = ethers.utils.parseUnits(amount.toString(), decimals);
-
-            const tx = await contract.transfer(address, transferAmount);
+            let tx;
+            
+            if (currency === 'ETH') {
+                // Handle native ETH transfer
+                const transferAmount = ethers.utils.parseEther(amount.toString());
+                tx = await this.signer.sendTransaction({
+                    to: address,
+                    value: transferAmount
+                });
+            } else {
+                // Handle ERC-20 token transfer
+                const erc20ABI = [
+                    "function transfer(address to, uint256 amount) returns (bool)"
+                ];
+                
+                const contract = new ethers.Contract(this.contracts[currency], erc20ABI, this.signer);
+                const decimals = currency === 'USDC' ? 6 : 18; // USDC has 6 decimals, PYUSD has 18
+                const transferAmount = ethers.utils.parseUnits(amount.toString(), decimals);
+                
+                tx = await contract.transfer(address, transferAmount);
+            }
+            
             await tx.wait();
 
             alert('Blockchain transfer successful!');

@@ -13,7 +13,8 @@ class KiteRunnerApp {
         this.contracts = {
             USDC: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', // USDC on Sepolia
             PYUSD: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', // Example PYUSD address  
-            ETH: 'native', // Native Sepolia ETH
+            SepoliaETH: 'native', // Native Sepolia ETH
+            ETH: 'native', // Backward compatibility
             KiteRunner: '0x1234567890123456789012345678901234567890' // Your custom contract
         };
         
@@ -388,8 +389,8 @@ class KiteRunnerApp {
         try {
             let tx;
             
-            if (currency === 'ETH') {
-                // Handle native ETH transfer
+            if (currency === 'SepoliaETH' || currency === 'ETH') {
+                // Handle native Sepolia ETH transfer
                 const transferAmount = ethers.utils.parseEther(amount.toString());
                 tx = await this.signer.sendTransaction({
                     to: address,

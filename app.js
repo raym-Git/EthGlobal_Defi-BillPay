@@ -146,6 +146,9 @@ class KiteRunnerApp {
             // Load balances and show dashboard
             await this.loadBalances();
             this.showSection('dashboard');
+            
+            // Initialize network button states
+            this.updateNetworkButtonStates();
 
             console.log('Wallet connection successful');
 
@@ -184,6 +187,10 @@ class KiteRunnerApp {
                 params: [{ chainId: network.chainId }],
             });
             this.currentNetwork = networkName;
+            
+            // Update UI after successful network switch
+            await this.loadBalances();
+            
         } catch (switchError) {
             // If network is not added, add it (only for testnets)
             if (switchError.code === 4902 && networkName === 'sepolia') {
@@ -193,6 +200,10 @@ class KiteRunnerApp {
                         params: [network],
                     });
                     this.currentNetwork = networkName;
+                    
+                    // Update UI after successful network addition
+                    await this.loadBalances();
+                    
                 } catch (addError) {
                     console.error(`Failed to add ${networkName} network:`, addError);
                     throw new Error(`Please add ${networkName} network to MetaMask`);
@@ -205,11 +216,19 @@ class KiteRunnerApp {
     }
 
     async switchToSepolia() {
-        await this.switchToNetwork('sepolia');
+        try {
+            await this.switchToNetwork('sepolia');
+        } catch (error) {
+            alert(error.message);
+        }
     }
 
     async switchToMainnet() {
-        await this.switchToNetwork('mainnet');
+        try {
+            await this.switchToNetwork('mainnet');
+        } catch (error) {
+            alert(error.message);
+        }
     }
 
     async detectCurrentNetwork() {
@@ -393,8 +412,33 @@ class KiteRunnerApp {
             this.updateWalletStatus(`${currentStatus} | ${networkName}`);
         }
 
+        // Update network button active states
+        this.updateNetworkButtonStates();
+
         // Update currency dropdown options based on network
         this.updateCurrencyOptions();
+    }
+
+    updateNetworkButtonStates() {
+        const mainnetBtn = document.querySelector('button[onclick="switchToMainnet()"]');
+        const sepoliaBtn = document.querySelector('button[onclick="switchToSepolia()"]');
+
+        if (mainnetBtn && sepoliaBtn) {
+            // Remove active class from both buttons
+            mainnetBtn.classList.remove('active');
+            sepoliaBtn.classList.remove('active');
+
+            // Add active class to current network button
+            if (this.currentNetwork === 'mainnet') {
+                mainnetBtn.classList.add('active');
+                mainnetBtn.textContent = 'Mainnet (Active)';
+                sepoliaBtn.textContent = 'Switch to Sepolia';
+            } else {
+                sepoliaBtn.classList.add('active');
+                sepoliaBtn.textContent = 'Sepolia (Active)';
+                mainnetBtn.textContent = 'Switch to Mainnet';
+            }
+        }
     }
 
     updateCurrencyOptions() {

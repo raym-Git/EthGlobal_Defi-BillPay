@@ -4,7 +4,7 @@ modules = ["postgresql-16"]
 channel = "stable-25_05"
 
 [workflows]
-runButton = "Start Website"
+runButton = "Start API Server"
 
 [[workflows.workflow]]
 name = "Run"
@@ -17,6 +17,15 @@ args = "python -m http.server 5000"
 
 [[workflows.workflow]]
 name = "Start Website"
+author = 22831541
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "node api.js"
+
+[[workflows.workflow]]
+name = "Start API Server"
 author = 22831541
 mode = "sequential"
 

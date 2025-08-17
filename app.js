@@ -335,31 +335,38 @@ class KiteRunnerApp {
             
             // Get balances for current network
             const ethBalance = await this.getETHBalance();
-            let usdcBalance = 0;
-            let pyusdBalance = 0;
-            
-            try {
-                usdcBalance = await this.getTokenBalance('USDC');
-            } catch (error) {
-                console.log(`USDC contract not available on ${this.currentNetwork}, using 0 balance`);
-            }
-            
-            try {
-                pyusdBalance = await this.getTokenBalance('PYUSD');
-            } catch (error) {
-                console.log(`PYUSD contract not available on ${this.currentNetwork}, using 0 balance`);
-            }
-
-            // Update UI based on current network
             const ethLabel = this.currentNetwork === 'mainnet' ? 'ETH' : 'SepoliaETH';
             const networkLabel = this.currentNetwork === 'mainnet' ? 'Mainnet' : 'Sepolia Testnet';
             
-            document.getElementById('usdc-balance').textContent = `${usdcBalance.toFixed(6)} USDC (${networkLabel})`;
-            document.getElementById('pyusd-balance').textContent = `${pyusdBalance.toFixed(6)} PYUSD (${networkLabel})`;
+            // Always show ETH balance
             document.getElementById('eth-balance').textContent = `${ethBalance.toFixed(6)} ${ethLabel}`;
 
-            // Update total balance display
-            document.getElementById('total-balance').textContent = `${ethBalance.toFixed(6)} ${ethLabel} + ${usdcBalance.toFixed(2)} USDC + ${pyusdBalance.toFixed(2)} PYUSD`;
+            if (this.currentNetwork === 'mainnet') {
+                // On mainnet, show USDC and PYUSD balances
+                let usdcBalance = 0;
+                let pyusdBalance = 0;
+                
+                try {
+                    usdcBalance = await this.getTokenBalance('USDC');
+                } catch (error) {
+                    console.log(`USDC contract error on ${this.currentNetwork}`);
+                }
+                
+                try {
+                    pyusdBalance = await this.getTokenBalance('PYUSD');
+                } catch (error) {
+                    console.log(`PYUSD contract error on ${this.currentNetwork}`);
+                }
+
+                document.getElementById('usdc-balance').textContent = `${usdcBalance.toFixed(6)} USDC (${networkLabel})`;
+                document.getElementById('pyusd-balance').textContent = `${pyusdBalance.toFixed(6)} PYUSD (${networkLabel})`;
+                document.getElementById('total-balance').textContent = `${ethBalance.toFixed(6)} ${ethLabel} + ${usdcBalance.toFixed(2)} USDC + ${pyusdBalance.toFixed(2)} PYUSD`;
+            } else {
+                // On Sepolia, hide USDC and PYUSD - only show SepoliaETH
+                document.getElementById('usdc-balance').textContent = `Not available on ${networkLabel}`;
+                document.getElementById('pyusd-balance').textContent = `Not available on ${networkLabel}`;
+                document.getElementById('total-balance').textContent = `${ethBalance.toFixed(6)} ${ethLabel}`;
+            }
 
             // Update network indicator
             this.updateNetworkIndicator();
@@ -384,6 +391,26 @@ class KiteRunnerApp {
         const currentStatus = document.getElementById('wallet-status').textContent;
         if (currentStatus.includes('Connected')) {
             this.updateWalletStatus(`${currentStatus} | ${networkName}`);
+        }
+
+        // Update currency dropdown options based on network
+        this.updateCurrencyOptions();
+    }
+
+    updateCurrencyOptions() {
+        const currencySelect = document.getElementById('currency');
+        if (!currencySelect) return;
+
+        if (this.currentNetwork === 'mainnet') {
+            currencySelect.innerHTML = `
+                <option value="ETH">ETH (Mainnet)</option>
+                <option value="USDC">USDC</option>
+                <option value="PYUSD">PYUSD</option>
+            `;
+        } else {
+            currencySelect.innerHTML = `
+                <option value="SepoliaETH">SepoliaETH (Test)</option>
+            `;
         }
     }
 

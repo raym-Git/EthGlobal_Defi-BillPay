@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -37,12 +36,12 @@
             <div class="hero-content">
                 <h2>Empowering Migrant Workers Through Blockchain</h2>
                 <p>Kite Runner provides secure, accessible financial services for unbanked migrant workers using stablecoin technology.</p>
-                
+
                 <div class="login-options">
                     <button class="cta-button" onclick="connectWallet()">Connect Desktop Wallet</button>
                     <button class="cta-button mobile-login" onclick="showMobileLogin()">Scan QR Code (Mobile)</button>
                 </div>
-                
+
                 <div id="mobile-login-modal" class="mobile-modal hidden">
                     <div class="modal-content">
                         <span class="close-modal" onclick="closeMobileLogin()">&times;</span>
@@ -54,7 +53,7 @@
                         </p>
                     </div>
                 </div>
-                
+
                 <div id="wallet-status" class="wallet-status"></div>
             </div>
         </section>
@@ -109,10 +108,10 @@
                     <div class="form-group">
                         <label for="currency">Currency</label>
                         <select id="currency" required>
-                            <option value="ETH">ETH (Ethereum Mainnet)</option>
-                            <option value="SepoliaETH">SepoliaETH (Sepolia Testnet)</option>
-                            <option value="USDC">USDC</option>
-                            <option value="PYUSD">PYUSD</option>
+                            <option value="SepoliaETH">SepoliaETH (Test)</option>
+                            <option value="ETH">ETH (Mainnet)</option>
+                            <option value="USDC">USDC (Mainnet only)</option>
+                            <option value="PYUSD">PYUSD (Mainnet only)</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -143,7 +142,7 @@
                             <label for="upload-bill" class="upload-btn">Upload Image</label>
                         </div>
                     </div>
-                    
+
                     <div class="scan-results">
                         <h3>Scanned Bill Information</h3>
                         <div id="bill-info" class="bill-info-card hidden">
@@ -168,7 +167,7 @@
                                 <span id="scan-confidence">-</span>
                             </div>
                         </div>
-                        
+
                         <div id="family-member-section" class="hidden">
                             <h4>Send to Family Member</h4>
                             <div class="form-group">
@@ -179,7 +178,7 @@
                         </div>
                     </div>
                 </div>
-                
+
                 <div id="pending-requests" class="pending-requests">
                     <h3>Pending Bill Payment Requests</h3>
                     <div id="requests-list">
@@ -193,7 +192,7 @@
             <div class="container">
                 <h2>About Kite Runner</h2>
                 <p>Kite Runner is an innovative ERC-20 compliant smart contract solution designed specifically for unbanked migrant workers. We leverage established stablecoins like USDC and PYUSD to provide reliable, accessible financial services.</p>
-                
+
                 <div class="features-grid">
                     <div class="feature-card">
                         <div class="feature-icon">🏠</div>

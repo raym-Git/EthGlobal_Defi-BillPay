@@ -379,14 +379,21 @@ class KiteRunnerApp {
                     console.log(`PYUSD contract error on ${this.currentNetwork}`);
                 }
 
+                // Show all balances on mainnet
                 document.getElementById('usdc-balance').textContent = `${usdcBalance.toFixed(6)} USDC (${networkLabel})`;
                 document.getElementById('pyusd-balance').textContent = `${pyusdBalance.toFixed(6)} PYUSD (${networkLabel})`;
                 document.getElementById('total-balance').textContent = `${ethBalance.toFixed(6)} ${ethLabel} + ${usdcBalance.toFixed(2)} USDC + ${pyusdBalance.toFixed(2)} PYUSD`;
+                
+                // Show USDC and PYUSD balance containers
+                document.querySelector('#usdc-balance').parentElement.style.display = 'block';
+                document.querySelector('#pyusd-balance').parentElement.style.display = 'block';
             } else {
-                // On Sepolia, hide USDC and PYUSD - only show SepoliaETH
-                document.getElementById('usdc-balance').textContent = `Not available on ${networkLabel}`;
-                document.getElementById('pyusd-balance').textContent = `Not available on ${networkLabel}`;
+                // On Sepolia, only show SepoliaETH balance - hide USDC and PYUSD completely
                 document.getElementById('total-balance').textContent = `${ethBalance.toFixed(6)} ${ethLabel}`;
+                
+                // Hide USDC and PYUSD balance containers entirely
+                document.querySelector('#usdc-balance').parentElement.style.display = 'none';
+                document.querySelector('#pyusd-balance').parentElement.style.display = 'none';
             }
 
             // Update network indicator
